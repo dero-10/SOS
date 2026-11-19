@@ -35,6 +35,9 @@ begin
 end;
 $$;
 
+-- Only the trigger should run this; nobody can call it through the API.
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
     after insert on auth.users
@@ -102,6 +105,9 @@ create table if not exists public.reviews (
     reviewer_id  uuid not null references public.profiles (id) on delete cascade,
     stars        smallint not null check (stars between 1 and 5),
     comment      text not null default '',
+    -- Copied from the request so Recent Helps works although private requests are unreadable to others.
+    title        text not null default '',
+    tags         text[] not null default '{}',
     created_at   timestamptz not null default now(),
     unique (request_id, reviewer_id)
 );

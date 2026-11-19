@@ -98,6 +98,20 @@ interface RequestDao {
     @Query("SELECT * FROM requests WHERE id = :id")
     suspend fun getById(id: Long): RequestEntity?
 
+    /** Private requests (sent to a helper) that the server has not received yet. */
+    @Query("SELECT * FROM requests WHERE userId = :userId AND helperId IS NOT NULL AND remoteId IS NULL ORDER BY createdAt ASC")
+    suspend fun unsentPrivate(userId: Long): List<RequestEntity>
+
+    @Query("SELECT * FROM requests WHERE userId = :userId AND helperId = :helperId AND remoteId IS NOT NULL ORDER BY createdAt DESC LIMIT 1")
+    suspend fun latestSentTo(userId: Long, helperId: Long): RequestEntity?
+
+    @Query("UPDATE requests SET remoteId = :remoteId WHERE id = :id")
+    suspend fun setRemoteId(id: Long, remoteId: Long)
+
+    /** Remote ids of the cached requests (the replies on them are fetched from the server). */
+    @Query("SELECT remoteId FROM requests WHERE remoteId IS NOT NULL")
+    suspend fun allRemoteIds(): List<Long>
+
     @Insert
     suspend fun insert(request: RequestEntity): Long
 
@@ -116,8 +130,27 @@ interface HelperDao {
     @Insert
     suspend fun insertHistory(history: HelpHistoryEntity)
 
-    @Query("SELECT * FROM helpers ORDER BY online DESC, id ASC")
-    fun observeAll(): Flow<List<HelperEntity>>
+    /** When [online], only rows mirrored from Supabase count (local seed helpers are hidden). */
+    @Query("SELECT * FROM helpers WHERE (:online = 0 OR remoteId IS NOT NULL) ORDER BY online DESC, name ASC, id ASC")
+    fun observeAll(online: Boolean): Flow<List<HelperEntity>>
+
+    @Query("SELECT * FROM helpers WHERE id = :id")
+    suspend fun getById(id: Long): HelperEntity?
+
+    @Query("SELECT * FROM helpers WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findByRemoteId(remoteId: String): HelperEntity?
+
+    @Query("SELECT * FROM helpers WHERE remoteId IS NOT NULL")
+    suspend fun allRemote(): List<HelperEntity>
+
+    @androidx.room.Update
+    suspend fun update(helper: HelperEntity)
+
+    @androidx.room.Delete
+    suspend fun delete(helper: HelperEntity)
+
+    @Query("DELETE FROM help_history WHERE helperId = :helperId")
+    suspend fun clearHistory(helperId: Long)
 
     @Query("SELECT * FROM helpers WHERE id = :id")
     fun observe(id: Long): Flow<HelperEntity?>
@@ -163,6 +196,9 @@ interface ReplyDao {
             "FROM replies r JOIN requests q ON q.id = r.requestId WHERE r.userId = :userId ORDER BY r.createdAt DESC"
     )
     fun observeByUser(userId: Long): Flow<List<MyReply>>
+
+    @Query("SELECT * FROM replies WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findByRemoteId(remoteId: Long): ReplyEntity?
 }
 
 /** Last message of one conversation, for the chat list. */
@@ -176,11 +212,21 @@ interface ChatDao {
     @Query(
         "SELECT h.id AS helperId, h.name AS helperName, m.text AS lastText, m.isRequest AS isRequest, m.createdAt AS createdAt " +
             "FROM chat_messages m JOIN helpers h ON h.id = m.helperId " +
-            "WHERE m.userId = :userId AND m.id = (SELECT MAX(id) FROM chat_messages WHERE userId = :userId AND helperId = m.helperId) " +
+            "WHERE (:online = 0 OR h.remoteId IS NOT NULL) AND m.userId = :userId AND m.id = (SELECT MAX(id) FROM chat_messages WHERE userId = :userId AND helperId = m.helperId) " +
             "ORDER BY m.createdAt DESC"
     )
-    fun observePreviews(userId: Long): Flow<List<ChatPreview>>
+    fun observePreviews(userId: Long, online: Boolean): Flow<List<ChatPreview>>
 
     @Query("SELECT * FROM chat_messages WHERE userId = :userId AND helperId = :helperId ORDER BY createdAt ASC, id ASC")
     fun observeMessages(userId: Long, helperId: Long): Flow<List<ChatMessageEntity>>
+
+    @Query("SELECT * FROM chat_messages WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findByRemoteId(remoteId: Long): ChatMessageEntity?
+
+    /** Messages written here that the server has not received yet. */
+    @Query("SELECT * FROM chat_messages WHERE userId = :userId AND fromMe = 1 AND remoteId IS NULL ORDER BY createdAt ASC, id ASC")
+    suspend fun unsent(userId: Long): List<ChatMessageEntity>
+
+    @Query("UPDATE chat_messages SET remoteId = :remoteId WHERE id = :id")
+    suspend fun setRemoteId(id: Long, remoteId: Long)
 }

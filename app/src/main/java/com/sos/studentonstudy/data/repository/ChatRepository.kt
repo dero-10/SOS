@@ -1,15 +1,38 @@
 package com.sos.studentonstudy.data.repository
 
+import android.util.Log
 import com.sos.studentonstudy.data.SessionManager
 import com.sos.studentonstudy.data.local.ChatDao
 import com.sos.studentonstudy.data.local.ChatMessageEntity
 import com.sos.studentonstudy.data.local.ChatPreview
+import com.sos.studentonstudy.data.local.HelperDao
 import com.sos.studentonstudy.data.local.RequestDao
 import com.sos.studentonstudy.data.local.RequestEntity
+import com.sos.studentonstudy.data.local.tagList
+import com.sos.studentonstudy.data.remote.MESSAGE_COLUMNS
+import com.sos.studentonstudy.data.remote.MessageDto
+import com.sos.studentonstudy.data.remote.MessageWriteDto
+import com.sos.studentonstudy.data.remote.REQUEST_COLUMNS
+import com.sos.studentonstudy.data.remote.RequestDto
+import com.sos.studentonstudy.data.remote.RequestWriteDto
+import com.sos.studentonstudy.data.remote.deadlineToIso
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Conversations between the logged-in user and helpers. */
 interface ChatRepository {
@@ -17,16 +40,31 @@ interface ChatRepository {
     fun messages(helperId: Long): Flow<List<ChatMessageEntity>>
     suspend fun send(helperId: Long, text: String, attachmentName: String?)
     suspend fun sendRequest(helperId: Long, request: RequestEntity)
+
+    /** Sends anything still unsent and pulls new messages. Returns false on failure; a no-op offline. */
+    suspend fun refresh(): Boolean = true
+
+    /** Suspends while listening for new messages from the server; returns at once offline. */
+    suspend fun listen() {}
 }
 
+/**
+ * Messages are written to Room first so they appear at once, then sent to Supabase. Anything that
+ * could not be sent stays in Room (`remoteId == null`) and is retried on the next [refresh].
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatRepositoryImpl(
     private val chatDao: ChatDao,
     private val requestDao: RequestDao,
-    private val session: SessionManager
+    private val helperDao: HelperDao,
+    private val session: SessionManager,
+    private val remote: SupabaseClient? = null
 ) : ChatRepository {
+    private val online = remote != null
+    private val lock = Mutex()
+
     override val previews: Flow<List<ChatPreview>> = session.userId.flatMapLatest { id ->
-        if (id == null) flowOf(emptyList()) else chatDao.observePreviews(id)
+        if (id == null) flowOf(emptyList()) else chatDao.observePreviews(id, online)
     }
 
     override fun messages(helperId: Long): Flow<List<ChatMessageEntity>> = session.userId.flatMapLatest { id ->
@@ -38,6 +76,7 @@ class ChatRepositoryImpl(
         chatDao.insert(
             ChatMessageEntity(userId = userId, helperId = helperId, text = text.trim(), attachmentName = attachmentName, fromMe = true)
         )
+        refresh()
     }
 
     /**
@@ -57,5 +96,102 @@ class ChatRepositoryImpl(
                 isRequest = true
             )
         )
+        refresh()
+    }
+
+    override suspend fun refresh(): Boolean {
+        val client = remote ?: return true
+        client.auth.awaitInitialization()
+        val uid = client.auth.currentUserOrNull()?.id ?: return false
+        val userId = session.userId.value ?: return false
+        return lock.withLock {
+            runCatching {
+                pushRequests(client, uid, userId)
+                pushMessages(client, uid, userId)
+                pull(client, uid, userId)
+            }.onFailure { Log.w(TAG, "Chat refresh failed", it) }.isSuccess
+        }
+    }
+
+    override suspend fun listen() {
+        val client = remote ?: return
+        client.auth.awaitInitialization()
+        val uid = client.auth.currentUserOrNull()?.id ?: return
+        val channel = client.channel("messages-$uid")
+        try {
+            val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") { table = "messages" }
+            channel.subscribe(blockUntilSubscribed = true)
+            inserts.collect { refresh() }
+        } finally {
+            withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
+        }
+    }
+
+    // --- Server sync -----------------------------------------------------------------------
+
+    /** Private requests that were created while offline (or failed to send). */
+    private suspend fun pushRequests(client: SupabaseClient, uid: String, userId: Long) {
+        for (request in requestDao.unsentPrivate(userId)) {
+            val helperUuid = helperDao.getById(request.helperId ?: continue)?.remoteId ?: continue
+            val saved = client.from(REQUESTS).insert(
+                RequestWriteDto(
+                    userId = uid,
+                    helperId = helperUuid,
+                    title = request.title,
+                    details = request.details,
+                    tags = request.tagList(),
+                    estimatedTime = request.estimatedTime,
+                    deadline = deadlineToIso(request.deadline),
+                    budget = request.budget,
+                    attachmentName = request.attachmentName,
+                    imagePath = null
+                )
+            ) { select(Columns.raw(REQUEST_COLUMNS)) }.decodeSingle<RequestDto>()
+            requestDao.setRemoteId(request.id, saved.id)
+        }
+    }
+
+    private suspend fun pushMessages(client: SupabaseClient, uid: String, userId: Long) {
+        for (message in chatDao.unsent(userId)) {
+            val helperUuid = helperDao.getById(message.helperId)?.remoteId ?: continue
+            val requestRemoteId = if (message.isRequest) requestDao.latestSentTo(userId, message.helperId)?.remoteId else null
+            val saved = client.from(MESSAGES).insert(
+                MessageWriteDto(uid, helperUuid, message.text, message.attachmentName, requestRemoteId)
+            ) { select(Columns.raw(MESSAGE_COLUMNS)) }.decodeSingle<MessageDto>()
+            chatDao.setRemoteId(message.id, saved.id)
+        }
+    }
+
+    private suspend fun pull(client: SupabaseClient, uid: String, userId: Long) {
+        val rows = client.from(MESSAGES).select(Columns.raw(MESSAGE_COLUMNS)) {
+            filter { or { eq("sender_id", uid); eq("receiver_id", uid) } }
+            order("created_at", Order.ASCENDING)
+            limit(MESSAGE_LIMIT)
+        }.decodeList<MessageDto>()
+        for (row in rows) {
+            if (chatDao.findByRemoteId(row.id) != null) continue
+            val fromMe = row.senderId == uid
+            // The UI only knows chats with helpers, so a conversation partner must be a cached helper.
+            val partner = helperDao.findByRemoteId(if (fromMe) row.receiverId else row.senderId) ?: continue
+            chatDao.insert(
+                ChatMessageEntity(
+                    userId = userId,
+                    helperId = partner.id,
+                    text = row.text,
+                    attachmentName = row.attachmentName,
+                    fromMe = fromMe,
+                    isRequest = row.requestId != null && fromMe,
+                    createdAt = row.createdAt.toEpochMilliseconds(),
+                    remoteId = row.id
+                )
+            )
+        }
+    }
+
+    private companion object {
+        const val TAG = "ChatRepository"
+        const val REQUESTS = "requests"
+        const val MESSAGES = "messages"
+        const val MESSAGE_LIMIT = 500L
     }
 }

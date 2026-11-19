@@ -16,6 +16,7 @@ import com.sos.studentonstudy.data.repository.RequestRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -39,12 +40,16 @@ class AppContainer(context: Context) {
     private val supabase = SupabaseProvider.createOrNull()
     val settings = AppSettings(context)
     val authRepository = AuthRepositoryImpl(database.userDao(), session, supabase, appScope)
-    val requestRepository = RequestRepository(
-        database.requestDao(), database.userDao(), session, RequestImageFiles(context, database.requestDao()), supabase
+    val helperRepository = HelperRepositoryImpl(database.helperDao(), supabase)
+    val replyRepository = ReplyRepository(
+        database.replyDao(), database.requestDao(), database.helperDao(), database.userDao(), session, supabase
     )
-    val helperRepository = HelperRepositoryImpl(database.helperDao())
-    val replyRepository = ReplyRepository(database.replyDao(), session)
-    val chatRepository = ChatRepositoryImpl(database.chatDao(), database.requestDao(), session)
+    val requestRepository = RequestRepository(
+        database.requestDao(), database.userDao(), database.helperDao(), session,
+        RequestImageFiles(context, database.requestDao()), supabase,
+        onRefreshed = { replyRepository.refresh() }
+    )
+    val chatRepository = ChatRepositoryImpl(database.chatDao(), database.requestDao(), database.helperDao(), session, supabase)
 
     init {
         appScope.launch {
@@ -54,8 +59,17 @@ class AppContainer(context: Context) {
         }
         if (supabase != null) {
             // Pull the user's data from Supabase whenever someone logs in (and once at start when already logged in).
+            // Helpers first: private requests and chats refer to them. Replies follow the request refresh.
             appScope.launch {
-                session.userId.filterNotNull().distinctUntilChanged().collect { requestRepository.refresh() }
+                session.userId.filterNotNull().distinctUntilChanged().collect {
+                    helperRepository.refresh()
+                    requestRepository.refresh()
+                    chatRepository.refresh()
+                }
+            }
+            // New chat messages arrive over Supabase Realtime while someone is logged in.
+            appScope.launch {
+                session.userId.collectLatest { id -> if (id != null) chatRepository.listen() }
             }
         }
     }

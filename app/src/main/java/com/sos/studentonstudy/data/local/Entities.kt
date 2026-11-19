@@ -66,7 +66,7 @@ data class RequestEntity(
 fun RequestEntity.tagList(): List<String> = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
 /** A student who offers help (Explore → Helper tab and helper profile). */
-@Entity(tableName = "helpers")
+@Entity(tableName = "helpers", indices = [Index(value = ["remoteId"], unique = true)])
 data class HelperEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -81,7 +81,9 @@ data class HelperEntity(
     val linkedinUrl: String,
     /** True for "Online", false for "Online today". */
     val online: Boolean,
-    val portfolio: String
+    val portfolio: String,
+    /** `profiles.id` (uuid) on Supabase when this row mirrors a server helper; null for local seed helpers. */
+    val remoteId: String? = null
 )
 
 fun HelperEntity.skillList(): List<String> = skills.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -118,7 +120,7 @@ fun HelpHistoryEntity.tagList(): List<String> = tags.split(",").map { it.trim() 
         ForeignKey(entity = HelperEntity::class, parentColumns = ["id"], childColumns = ["helperId"], onDelete = ForeignKey.CASCADE),
         ForeignKey(entity = UserEntity::class, parentColumns = ["id"], childColumns = ["userId"], onDelete = ForeignKey.CASCADE)
     ],
-    indices = [Index("requestId"), Index("helperId"), Index("userId")]
+    indices = [Index("requestId"), Index("helperId"), Index("userId"), Index(value = ["remoteId"], unique = true)]
 )
 data class ReplyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -128,7 +130,9 @@ data class ReplyEntity(
     val message: String,
     /** Portfolio link or attached file name. */
     val link: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** `replies.id` on Supabase when mirrored from the server. */
+    val remoteId: Long? = null
 )
 
 /** One chat bubble between the logged-in user and a helper. */
@@ -138,7 +142,7 @@ data class ReplyEntity(
         ForeignKey(entity = UserEntity::class, parentColumns = ["id"], childColumns = ["userId"], onDelete = ForeignKey.CASCADE),
         ForeignKey(entity = HelperEntity::class, parentColumns = ["id"], childColumns = ["helperId"], onDelete = ForeignKey.CASCADE)
     ],
-    indices = [Index("userId", "helperId")]
+    indices = [Index("userId", "helperId"), Index(value = ["remoteId"], unique = true)]
 )
 data class ChatMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -149,7 +153,9 @@ data class ChatMessageEntity(
     val fromMe: Boolean,
     /** True for the bubble created when a request is sent to the helper. */
     val isRequest: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** `messages.id` on Supabase once the message has been sent to / received from the server. */
+    val remoteId: Long? = null
 )
 
 object EstimatedTime {

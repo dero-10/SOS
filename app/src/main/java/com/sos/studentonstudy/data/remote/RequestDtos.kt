@@ -39,6 +39,8 @@ data class RequestDto(
 @Serializable
 data class RequestWriteDto(
     @SerialName("user_id") val userId: String,
+    /** Set only when a request is sent privately to one helper. */
+    @SerialName("helper_id") val helperId: String? = null,
     val title: String,
     val details: String,
     val tags: List<String>,

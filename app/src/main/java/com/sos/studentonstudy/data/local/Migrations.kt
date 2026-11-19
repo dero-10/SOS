@@ -27,4 +27,16 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
-internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5)
+/** v6: helpers, replies and chat messages can mirror Supabase rows too. */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE helpers ADD COLUMN remoteId TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_helpers_remoteId ON helpers (remoteId)")
+        db.execSQL("ALTER TABLE replies ADD COLUMN remoteId INTEGER")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_replies_remoteId ON replies (remoteId)")
+        db.execSQL("ALTER TABLE chat_messages ADD COLUMN remoteId INTEGER")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_chat_messages_remoteId ON chat_messages (remoteId)")
+    }
+}
+
+internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6)

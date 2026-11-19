@@ -3,11 +3,11 @@ package com.sos.studentonstudy.data.repository
 import android.util.Log
 import com.sos.studentonstudy.data.RequestImageFiles
 import com.sos.studentonstudy.data.SessionManager
+import com.sos.studentonstudy.data.local.HelperDao
 import com.sos.studentonstudy.data.local.RequestDao
 import com.sos.studentonstudy.data.local.RequestEntity
 import com.sos.studentonstudy.data.local.RequestWithMeta
 import com.sos.studentonstudy.data.local.UserDao
-import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.local.tagList
 import com.sos.studentonstudy.data.remote.ProfileDto
 import com.sos.studentonstudy.data.remote.REQUEST_COLUMNS
@@ -46,9 +46,12 @@ import java.util.UUID
 class RequestRepository(
     private val requestDao: RequestDao,
     private val userDao: UserDao,
+    private val helperDao: HelperDao,
     private val session: SessionManager,
     private val imageFiles: RequestImageFiles,
-    private val remote: SupabaseClient?
+    private val remote: SupabaseClient?,
+    /** Runs after a successful [refresh]; used to pull the replies on the freshly cached requests. */
+    private val onRefreshed: suspend () -> Unit = {}
 ) {
     private val online = remote != null
     private val refreshLock = Mutex()
@@ -83,10 +86,7 @@ class RequestRepository(
                     limit(FEED_LIMIT)
                 }.decodeList<RequestDto>()
                 val own = client.from(REQUESTS).select(Columns.raw(REQUEST_COLUMNS)) {
-                    filter {
-                        eq("user_id", uid)
-                        exact("helper_id", null)
-                    }
+                    filter { eq("user_id", uid) }
                 }.decodeList<RequestDto>()
                 val rows = (feed + own).distinctBy { it.id }
                 rows.forEach { cache(client, it) }
@@ -96,7 +96,7 @@ class RequestRepository(
                     imageFiles.delete(stale.imagePath)
                 }
             }.onFailure { Log.w(TAG, "Request refresh failed", it) }.isSuccess
-        }
+        }.also { ok -> if (ok) runCatching { onRefreshed() } }
     }
 
     /** Creates or updates [request]. Returns false when it could not be saved (no connection, server error). */
@@ -178,7 +178,9 @@ class RequestRepository(
 
     /** Writes one server row into Room, caching its author first so the `users` foreign key holds. */
     private suspend fun cache(client: SupabaseClient, dto: RequestDto) {
-        val authorId = dto.author?.let { cacheAuthor(it) } ?: return
+        val authorId = dto.author?.let { userDao.cacheProfile(it) } ?: return
+        // A private request needs its helper cached first; otherwise it would show up as a public one.
+        val helperLocalId = dto.helperId?.let { helperDao.findByRemoteId(it)?.id ?: return }
         val existing = requestDao.findByRemoteId(dto.id)
         val entity = RequestEntity(
             id = existing?.id ?: 0,
@@ -190,30 +192,13 @@ class RequestRepository(
             deadline = deadlineFromIso(dto.deadline),
             budget = dto.budget,
             attachmentName = dto.attachmentName,
-            imagePath = dto.imagePath?.let { client.storage.from(REQUEST_IMAGES_BUCKET).publicUrl(it) },
+            imagePath = dto.imagePath?.let { client.storage.from(REQUEST_IMAGES_BUCKET).publicUrl(it) }
+                ?: if (dto.helperId != null) existing?.imagePath else null,
             createdAt = dto.createdAt.toEpochMilliseconds(),
+            helperId = helperLocalId,
             remoteId = dto.id
         )
         if (existing == null) requestDao.insert(entity) else requestDao.update(entity)
-    }
-
-    /** Inserts or updates the Room copy of another user's public profile and returns its local id. */
-    private suspend fun cacheAuthor(profile: ProfileDto): Long {
-        // Room needs a unique email; fall back to a placeholder when the profile has none.
-        val email = profile.email.trim().lowercase().ifEmpty { "${profile.id}@users.sos.invalid" }
-        val existing = userDao.findByRemoteId(profile.id) ?: userDao.findByEmail(email)
-        if (existing == null) {
-            return userDao.insert(
-                UserEntity(
-                    name = profile.name, email = email, passwordHash = "", major = profile.major,
-                    university = profile.university, linkedinUrl = profile.linkedinUrl, balance = 0, remoteId = profile.id
-                )
-            )
-        }
-        userDao.updatePublicProfile(
-            existing.id, profile.id, profile.name, email, profile.major, profile.university, profile.linkedinUrl
-        )
-        return existing.id
     }
 
     private suspend fun uploadImage(client: SupabaseClient, uid: String, localPath: String): String {
