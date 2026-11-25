@@ -22,6 +22,21 @@ interface UserDao {
     @Query("UPDATE users SET name = :name, major = :major, university = :university, linkedinUrl = :linkedinUrl WHERE id = :id")
     suspend fun updateProfile(id: Long, name: String, major: String, university: String, linkedinUrl: String)
 
+    @Query("UPDATE users SET role = :role WHERE id = :id")
+    suspend fun updateRole(id: Long, role: String)
+
+    @Query("UPDATE users SET experience = :experience WHERE id = :id")
+    suspend fun updateExperience(id: Long, experience: String)
+
+    @Query("UPDATE users SET expertise = :expertise WHERE id = :id")
+    suspend fun updateExpertise(id: Long, expertise: String)
+
+    @Query("UPDATE users SET interests = :interests WHERE id = :id")
+    suspend fun updateInterests(id: Long, interests: String)
+
+    @Query("UPDATE users SET photoPath = :photoPath WHERE id = :id")
+    suspend fun updatePhoto(id: Long, photoPath: String?)
+
     /** Adds [delta] (negative to subtract) to the balance; returns 0 rows when that would go below zero. */
     @Query("UPDATE users SET balance = balance + :delta WHERE id = :id AND balance + :delta >= 0")
     suspend fun adjustBalance(id: Long, delta: Long): Int
@@ -229,4 +244,13 @@ interface ChatDao {
 
     @Query("UPDATE chat_messages SET remoteId = :remoteId WHERE id = :id")
     suspend fun setRemoteId(id: Long, remoteId: Long)
+}
+
+@Dao
+interface TransactionDao {
+    @Insert
+    suspend fun insert(transaction: TransactionEntity): Long
+
+    @Query("SELECT * FROM transactions WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
+    fun observe(userId: Long): Flow<List<TransactionEntity>>
 }

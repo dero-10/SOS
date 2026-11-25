@@ -5,79 +5,88 @@ import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.repository.HelperRepository
 import com.sos.studentonstudy.data.repository.ReplyRepository
 import com.sos.studentonstudy.data.repository.RequestRepository
-import com.sos.studentonstudy.ui.formatIdr
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.util.Calendar
-import java.util.GregorianCalendar
 
-enum class RecentKind { Posted, SentToHelper, Replied }
-
-/** One line of the user's activity; tapping it opens [requestId]. */
-data class RecentItem(
-    val key: String,
-    val kind: RecentKind,
+/** A request the user posted (or sent privately to a helper), as shown under History → My Requests. */
+data class HistoryRequest(
+    val requestId: Long,
     val title: String,
-    val subtitle: String,
-    val timeMillis: Long,
-    val requestId: Long
+    val answers: Int,
+    /** Helper name when the request was sent privately; null for public requests. */
+    val sentTo: String?,
+    val createdAt: Long,
+    /** "2 hours ago" style label, computed against the injected clock. */
+    val timeAgo: String
+) {
+    /** "Answered" once anyone replied, "Floating" while it still waits for an answer. */
+    val answered: Boolean get() = answers > 0
+}
+
+/** A reply the user wrote, as shown under History → My Answers. */
+data class HistoryAnswer(
+    val replyId: Long,
+    val requestId: Long,
+    val requestTitle: String,
+    val createdAt: Long,
+    val timeAgo: String
 )
 
-enum class RecentGroup(val label: String) { Today("Today"), ThisWeek("Earlier this week"), Earlier("Earlier") }
-
 data class RecentUiState(
-    val groups: List<Pair<RecentGroup, List<RecentItem>>> = emptyList(),
+    val myRequests: List<HistoryRequest> = emptyList(),
+    val myAnswers: List<HistoryAnswer> = emptyList(),
     val loading: Boolean = true
 )
 
+/** History tab: the user's own requests and answers from Room, newest first. */
 class RecentViewModel(
     requests: RequestRepository,
     replies: ReplyRepository,
     helpers: HelperRepository,
-    /** Current time in millis; injectable so tests can pin "today". */
+    /** Current time in millis; injectable so tests can pin "now". */
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
     val uiState: StateFlow<RecentUiState> = combine(requests.myRequests, replies.myReplies, helpers.helpers) { mine, myReplies, helperList ->
         val helperNames = helperList.associate { it.id to it.name }
-        val items = mine.map { item ->
-            val request = item.request
-            if (request.helperId == null) {
-                RecentItem("request-${request.id}", RecentKind.Posted, request.title, "You posted a request · ${formatIdr(request.budget)}", request.createdAt, request.id)
-            } else {
-                val name = helperNames[request.helperId] ?: "a helper"
-                RecentItem("request-${request.id}", RecentKind.SentToHelper, request.title, "Sent to $name · ${formatIdr(request.budget)}", request.createdAt, request.id)
-            }
-        } + myReplies.map { reply ->
-            RecentItem("reply-${reply.replyId}", RecentKind.Replied, reply.requestTitle, "You replied to this request", reply.createdAt, reply.requestId)
-        }
-        val todayStart = startOfToday()
-        val weekStart = todayStart - 6 * DAY_MILLIS
-        val sorted = items.sortedByDescending { it.timeMillis }
+        val nowMillis = now()
         RecentUiState(
-            groups = RecentGroup.entries.map { group ->
-                group to sorted.filter {
-                    when (group) {
-                        RecentGroup.Today -> it.timeMillis >= todayStart
-                        RecentGroup.ThisWeek -> it.timeMillis in weekStart until todayStart
-                        RecentGroup.Earlier -> it.timeMillis < weekStart
-                    }
-                }
-            }.filter { it.second.isNotEmpty() },
+            myRequests = mine
+                .sortedByDescending { it.request.createdAt }
+                .map { item ->
+                    val request = item.request
+                    HistoryRequest(
+                        requestId = request.id,
+                        title = request.title,
+                        answers = item.replyCount,
+                        sentTo = request.helperId?.let { helperNames[it] ?: "a helper" },
+                        createdAt = request.createdAt,
+                        timeAgo = formatRelativeTime(request.createdAt, nowMillis)
+                    )
+                },
+            myAnswers = myReplies
+                .sortedByDescending { it.createdAt }
+                .map { HistoryAnswer(it.replyId, it.requestId, it.requestTitle, it.createdAt, formatRelativeTime(it.createdAt, nowMillis)) },
             loading = false
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecentUiState())
+}
 
-    private fun startOfToday(): Long = GregorianCalendar().apply {
-        timeInMillis = now()
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+private const val MINUTE_MILLIS = 60 * 1000L
+private const val HOUR_MILLIS = 60 * MINUTE_MILLIS
+private const val DAY_MILLIS = 24 * HOUR_MILLIS
+private const val WEEK_MILLIS = 7 * DAY_MILLIS
 
-    private companion object {
-        const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+/** Long relative time from the History Figma: "Just now", "5 minutes ago", "2 hours ago", "1 day ago", "3 weeks ago". */
+internal fun formatRelativeTime(millis: Long, now: Long): String {
+    val diff = (now - millis).coerceAtLeast(0)
+    fun unit(count: Long, name: String) = if (count == 1L) "1 $name ago" else "$count ${name}s ago"
+    return when {
+        diff < MINUTE_MILLIS -> "Just now"
+        diff < HOUR_MILLIS -> unit(diff / MINUTE_MILLIS, "minute")
+        diff < DAY_MILLIS -> unit(diff / HOUR_MILLIS, "hour")
+        diff < WEEK_MILLIS -> unit(diff / DAY_MILLIS, "day")
+        else -> unit(diff / WEEK_MILLIS, "week")
     }
 }

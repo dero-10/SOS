@@ -39,7 +39,7 @@ class AppContainer(context: Context) {
     /** Null when local.properties has no Supabase keys: the app then runs offline only. */
     private val supabase = SupabaseProvider.createOrNull()
     val settings = AppSettings(context)
-    val authRepository = AuthRepositoryImpl(database.userDao(), session, supabase, appScope)
+    val authRepository = AuthRepositoryImpl(database.userDao(), database.transactionDao(), session, supabase, appScope)
     val helperRepository = HelperRepositoryImpl(database.helperDao(), supabase)
     val replyRepository = ReplyRepository(
         database.replyDao(), database.requestDao(), database.helperDao(), database.userDao(), session, supabase

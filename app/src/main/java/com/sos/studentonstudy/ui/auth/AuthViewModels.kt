@@ -71,12 +71,17 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
     }
 }
 
+/**
+ * Sign Up has no name field any more: the account starts with a name taken from the email
+ * ("ana.putri@x.com" → "Ana.putri"), and the user types their real name in Complete Profile.
+ */
+internal fun provisionalName(email: String): String =
+    email.trim().substringBefore('@').replaceFirstChar { it.uppercase() }.ifBlank { "Student" }
+
 data class RegisterUiState(
-    val name: String = "",
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",
-    val nameError: String? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
     val confirmError: String? = null,
@@ -89,26 +94,24 @@ class RegisterViewModel(private val auth: AuthRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
-    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, nameError = null, formError = null) }
     fun onEmailChange(value: String) = _uiState.update { it.copy(email = value, emailError = null, formError = null) }
-    fun onPasswordChange(value: String) = _uiState.update { it.copy(password = value, passwordError = null) }
-    fun onConfirmChange(value: String) = _uiState.update { it.copy(confirmPassword = value, confirmError = null) }
+    fun onPasswordChange(value: String) = _uiState.update { it.copy(password = value, passwordError = null, formError = null) }
+    fun onConfirmChange(value: String) = _uiState.update { it.copy(confirmPassword = value, confirmError = null, formError = null) }
 
     fun submit() {
         val state = _uiState.value
-        val nameError = if (state.name.isBlank()) "Name is required" else null
         val emailError = validateEmail(state.email)
         val passwordError = validatePassword(state.password)
         val confirmError = if (state.confirmPassword != state.password) "Passwords do not match" else null
-        if (listOf(nameError, emailError, passwordError, confirmError).any { it != null }) {
+        if (listOf(emailError, passwordError, confirmError).any { it != null }) {
             _uiState.update {
-                it.copy(nameError = nameError, emailError = emailError, passwordError = passwordError, confirmError = confirmError)
+                it.copy(emailError = emailError, passwordError = passwordError, confirmError = confirmError)
             }
             return
         }
         _uiState.update { it.copy(loading = true) }
         viewModelScope.launch {
-            val result = auth.register(state.name, state.email, state.password)
+            val result = auth.register(provisionalName(state.email), state.email.trim(), state.password)
             _uiState.update {
                 when (result) {
                     AuthResult.Success -> it.copy(loading = false, registered = true)

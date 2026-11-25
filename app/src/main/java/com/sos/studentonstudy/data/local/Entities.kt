@@ -16,7 +16,17 @@ data class UserEntity(
     val linkedinUrl: String = "",
     val balance: Long = STARTING_BALANCE,
     /** Supabase auth user id (uuid) when this row caches an online account; null for offline-only accounts. */
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    /** "Student", "Mentor" or "Teacher" (setup → Who are you?); empty until chosen. */
+    val role: String = "",
+    /** Free text from Complete Profile, e.g. "UI/UX intern at a startup". */
+    val experience: String = "",
+    /** Comma-separated subjects the user can help with (setup → Set your expertise). */
+    val expertise: String = "",
+    /** Comma-separated categories the user wants to learn (setup → What do you want to learn?). */
+    val interests: String = "",
+    /** Path of the profile photo in app-private storage, or null for the initial avatar. */
+    val photoPath: String? = null
 ) {
     companion object {
         const val STARTING_BALANCE = 250_000L
@@ -60,8 +70,14 @@ data class RequestEntity(
     /** Set when the request was sent privately to one helper via chat; such requests stay out of the Explore feed. */
     val helperId: Long? = null,
     /** `requests.id` on Supabase when this row mirrors a server request; null for local-only rows. */
-    val remoteId: Long? = null
-)
+    val remoteId: Long? = null,
+    /** Create Request → "Response": how many helper replies the student wants at most. Kept in Room only. */
+    val maxResponses: Int = DEFAULT_MAX_RESPONSES
+) {
+    companion object {
+        const val DEFAULT_MAX_RESPONSES = 10
+    }
+}
 
 fun RequestEntity.tagList(): List<String> = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -174,3 +190,20 @@ object EstimatedTime {
 object RequestTags {
     val all = listOf("Design", "UI/UX", "Graphic Design", "Illustration", "Programming", "Writing", "Math", "3D Modeling")
 }
+
+fun UserEntity.expertiseList(): List<String> = expertise.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+fun UserEntity.interestList(): List<String> = interests.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+/** One line of Profile → Balance → Transaction History. [amount] is positive for money in, negative for money out. */
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [ForeignKey(entity = UserEntity::class, parentColumns = ["id"], childColumns = ["userId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("userId")]
+)
+data class TransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: Long,
+    val title: String,
+    val amount: Long,
+    val createdAt: Long = System.currentTimeMillis()
+)

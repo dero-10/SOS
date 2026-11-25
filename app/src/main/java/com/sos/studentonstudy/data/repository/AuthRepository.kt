@@ -2,6 +2,8 @@ package com.sos.studentonstudy.data.repository
 
 import android.util.Log
 import com.sos.studentonstudy.data.SessionManager
+import com.sos.studentonstudy.data.local.TransactionDao
+import com.sos.studentonstudy.data.local.TransactionEntity
 import com.sos.studentonstudy.data.local.UserDao
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.remote.ProfileDto
@@ -53,6 +55,18 @@ interface AuthRepository {
     suspend fun withdraw(amount: Long): Boolean
     suspend fun syncSession()
     fun logout()
+
+    // Setup flow (Who are you? → Complete profile → Expertise → Interests). These fields are kept in Room only.
+    // Defaults let test fakes ignore them.
+    suspend fun updateRole(role: String) {}
+    suspend fun updateExperience(experience: String) {}
+    suspend fun updateExpertise(subjects: List<String>) {}
+    suspend fun updateInterests(categories: List<String>) {}
+    /** [path] is a file in app-private storage, or null to go back to the initial avatar. */
+    suspend fun updatePhoto(path: String?) {}
+
+    /** Profile → Balance → Transaction History, newest first. */
+    val transactions: Flow<List<TransactionEntity>> get() = flowOf(emptyList())
 }
 
 /**
@@ -65,6 +79,7 @@ interface AuthRepository {
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthRepositoryImpl(
     private val userDao: UserDao,
+    private val transactionDao: TransactionDao,
     private val session: SessionManager,
     private val remote: SupabaseClient?,
     private val appScope: CoroutineScope
@@ -120,10 +135,29 @@ class AuthRepositoryImpl(
     }
 
     /** Adds credits to the balance (simulated purchase, there is no payment gateway yet). */
-    override suspend fun topUp(amount: Long): Boolean = adjustBalance(amount)
+    override suspend fun topUp(amount: Long): Boolean = adjustBalance(amount).also { if (it) log("Bought credits", amount) }
 
     /** Removes [amount] from the balance; false when the balance is too low. */
-    override suspend fun withdraw(amount: Long): Boolean = adjustBalance(-amount)
+    override suspend fun withdraw(amount: Long): Boolean = adjustBalance(-amount).also { if (it) log("Withdrew to bank", -amount) }
+
+    override val transactions: Flow<List<TransactionEntity>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else transactionDao.observe(id)
+    }
+
+    private suspend fun log(title: String, amount: Long) {
+        val id = session.userId.value ?: return
+        transactionDao.insert(TransactionEntity(userId = id, title = title, amount = amount))
+    }
+
+    override suspend fun updateRole(role: String) { session.userId.value?.let { userDao.updateRole(it, role) } }
+    override suspend fun updateExperience(experience: String) { session.userId.value?.let { userDao.updateExperience(it, experience.trim()) } }
+    override suspend fun updateExpertise(subjects: List<String>) {
+        session.userId.value?.let { userDao.updateExpertise(it, subjects.joinToString(",")) }
+    }
+    override suspend fun updateInterests(categories: List<String>) {
+        session.userId.value?.let { userDao.updateInterests(it, categories.joinToString(",")) }
+    }
+    override suspend fun updatePhoto(path: String?) { session.userId.value?.let { userDao.updatePhoto(it, path) } }
 
     private suspend fun adjustBalance(delta: Long): Boolean {
         val id = session.userId.value ?: return false

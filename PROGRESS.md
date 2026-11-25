@@ -7,7 +7,26 @@
 
 SOS is a peer-help marketplace for students: a student posts a **help request** (details, attachment, estimated time, deadline, budget, tags), helpers reply or chat, and the student pays from an in-app **balance**. Every screen in the Figma export is now built; the only open items are listed under "Still open".
 
-## Design source (Figma)
+## Design source (Figma) — revision 2
+
+- **Current Figma file:** [SOS - Student on Study (Copy) (Copy)](https://www.figma.com/design/YHDN2lzF9cMehvRMlIm5YU/SOS---Student-on-Study--Copy---Copy-?node-id=0-1), file key `YHDN2lzF9cMehvRMlIm5YU` (readable through the Figma MCP server).
+- New screens built from it (branch `feature/figma-v2-linkedin`):
+
+| Figma frame | Code |
+|---|---|
+| Splash, onboarding | `ui/onboarding/*` (onboarding shows once, flag in `AppSettings`) |
+| Sign Up / Login, Sign Up | `ui/auth/*` (Sign Up has no name field; the name is set in Complete Profile. Google/LinkedIn sign-in buttons show "not available yet": no OAuth configured) |
+| Student/Teacher/Mentor, Connect LinkedIn, LinkedIn Verification, Complete Profile, Set Expertise, Select Interest, Notification Permission | `ui/setup/*`, shown once after Sign Up |
+| Home page (Fahri) | `ui/dashboard/*` (Need Help Fast, Top Helpers, Top Request, all from Room) |
+| History | `ui/recent/*` (the Recent tab: My Requests / My Answers) |
+| Post Request/Create Request (Fahri) | `ui/request/RequestFormScreen.kt` (Subject, Title, Description, Response stepper → `requests.maxResponses`) |
+| Profile page (Clift), Language, Display, Balance | `ui/profile/*` (theme Light/Dark/System + font size; transaction history in Room table `transactions`) |
+
+- **LinkedIn:** users connect LinkedIn by pasting their public profile link (setup step "Connect LinkedIn", or Profile → LinkedIn row / "in" badge). The Figma's LinkedIn email + password form is deliberately not built: the app must never ask for another service's password, and a pasted link cannot be verified, so the UI says "Linked", not "Verified".
+- Room is now version 7 (`MIGRATION_6_7`): users.role/experience/expertise/interests/photoPath, requests.maxResponses, table `transactions`. These are stored in Room only, not synced to Supabase.
+- Language screen lists only English and Bahasa Indonesia (the Figma's other six languages are not translated).
+
+## Design source (Figma) — revision 1
 
 - **Figma file:** [SOS - Student on Study (Copy)](https://www.figma.com/design/l7TOames4VGmoCETYpcXab/SOS---Student-on-Study--Copy-?node-id=0-1&t=C9oYYLE8wrLuZpFf-1)
 - File key: `l7TOames4VGmoCETYpcXab`, root node: `0:1`

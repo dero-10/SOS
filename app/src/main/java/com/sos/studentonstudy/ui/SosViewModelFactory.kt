@@ -14,6 +14,8 @@ import com.sos.studentonstudy.ui.chat.ChatListViewModel
 import com.sos.studentonstudy.ui.dashboard.DashboardViewModel
 import com.sos.studentonstudy.ui.explore.ExploreViewModel
 import com.sos.studentonstudy.ui.helper.HelperProfileViewModel
+import com.sos.studentonstudy.ui.onboarding.OnboardingViewModel
+import com.sos.studentonstudy.ui.setup.SetupViewModel
 import com.sos.studentonstudy.ui.profile.ProfileViewModel
 import com.sos.studentonstudy.ui.recent.RecentViewModel
 import com.sos.studentonstudy.ui.request.RequestDetailViewModel
@@ -23,7 +25,9 @@ import com.sos.studentonstudy.ui.request.RequestFormViewModel
 val SosViewModelFactory = viewModelFactory {
     initializer { LoginViewModel(container().authRepository) }
     initializer { RegisterViewModel(container().authRepository) }
-    initializer { DashboardViewModel(container().authRepository, container().requestRepository) }
+    initializer { OnboardingViewModel(container().settings) }
+    initializer { SetupViewModel(this[APPLICATION_KEY] as SosApplication, container().authRepository) }
+    initializer { DashboardViewModel(container().authRepository, container().requestRepository, container().helperRepository) }
     initializer { ExploreViewModel(container().requestRepository, container().helperRepository) }
     initializer { RequestFormViewModel(createSavedStateHandle(), container().requestRepository, container().authRepository, container().chatRepository) }
     initializer { RecentViewModel(container().requestRepository, container().replyRepository, container().helperRepository) }
