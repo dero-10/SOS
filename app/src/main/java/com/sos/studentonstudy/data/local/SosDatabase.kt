@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         ChatMessageEntity::class,
         TransactionEntity::class
     ],
-    version = 7,
+    version = 9,
     exportSchema = true
 )
 abstract class SosDatabase : RoomDatabase() {

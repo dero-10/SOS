@@ -173,7 +173,8 @@ fun SosNavHost(isLoggedIn: Boolean, onboardingSeen: Boolean, navController: NavH
                 ) { entry ->
                     RequestDetailScreen(
                         onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
-                        onEdit = { navController.navigate(Routes.requestForm(it)) }
+                        onEdit = { navController.navigate(Routes.requestForm(it)) },
+                        onChat = { navController.navigate(Routes.chatDetail(it)) }
                     )
                 }
                 composable(

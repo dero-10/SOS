@@ -6,9 +6,11 @@ import com.sos.studentonstudy.data.local.ChatDao
 import com.sos.studentonstudy.data.local.ChatMessageEntity
 import com.sos.studentonstudy.data.local.ChatPreview
 import com.sos.studentonstudy.data.local.HelperDao
+import com.sos.studentonstudy.data.local.HelperEntity
 import com.sos.studentonstudy.data.local.RequestDao
 import com.sos.studentonstudy.data.local.RequestEntity
 import com.sos.studentonstudy.data.local.tagList
+import com.sos.studentonstudy.data.remote.HelperProfileDto
 import com.sos.studentonstudy.data.remote.MESSAGE_COLUMNS
 import com.sos.studentonstudy.data.remote.MessageDto
 import com.sos.studentonstudy.data.remote.MessageWriteDto
@@ -34,7 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Conversations between the logged-in user and helpers. */
+/** Conversations between the logged-in user and helpers (or, for a Mentor/Teacher, the students who wrote to them). */
 interface ChatRepository {
     val previews: Flow<List<ChatPreview>>
     fun messages(helperId: Long): Flow<List<ChatMessageEntity>>
@@ -168,10 +170,11 @@ class ChatRepositoryImpl(
             order("created_at", Order.ASCENDING)
             limit(MESSAGE_LIMIT)
         }.decodeList<MessageDto>()
-        for (row in rows) {
-            if (chatDao.findByRemoteId(row.id) != null) continue
+        val fresh = rows.filter { chatDao.findByRemoteId(it.id) == null }
+        cacheUnknownPartners(client, fresh.map { if (it.senderId == uid) it.receiverId else it.senderId }.toSet())
+        for (row in fresh) {
             val fromMe = row.senderId == uid
-            // The UI only knows chats with helpers, so a conversation partner must be a cached helper.
+            // Chats are keyed by a `helpers` row; students who message a Mentor/Teacher are cached as unlisted rows.
             val partner = helperDao.findByRemoteId(if (fromMe) row.receiverId else row.senderId) ?: continue
             chatDao.insert(
                 ChatMessageEntity(
@@ -180,7 +183,7 @@ class ChatRepositoryImpl(
                     text = row.text,
                     attachmentName = row.attachmentName,
                     fromMe = fromMe,
-                    isRequest = row.requestId != null && fromMe,
+                    isRequest = row.requestId != null,
                     createdAt = row.createdAt.toEpochMilliseconds(),
                     remoteId = row.id
                 )
@@ -188,8 +191,34 @@ class ChatRepositoryImpl(
         }
     }
 
+    /**
+     * A helper receives messages from students who are not helpers themselves, so they are not in the
+     * `helpers` cache yet. Store them as unlisted rows (hidden from Explore) so the chat can show their name.
+     */
+    private suspend fun cacheUnknownPartners(client: SupabaseClient, partnerIds: Set<String>) {
+        val unknown = partnerIds.filter { helperDao.findByRemoteId(it) == null }
+        if (unknown.isEmpty()) return
+        val profiles = client.from(PROFILES).select { filter { isIn("id", unknown) } }.decodeList<HelperProfileDto>()
+        for (profile in profiles) {
+            helperDao.insert(
+                HelperEntity(
+                    name = profile.name.ifBlank { "Student" },
+                    rating = 0.0, helps = 0, requests = 0, reviews = 0,
+                    education = listOf(profile.major, profile.university).filter { it.isNotBlank() }.joinToString(", "),
+                    skills = profile.skills.joinToString(","),
+                    linkedinUrl = profile.linkedinUrl,
+                    online = false,
+                    portfolio = profile.portfolio,
+                    remoteId = profile.id,
+                    listed = false
+                )
+            )
+        }
+    }
+
     private companion object {
         const val TAG = "ChatRepository"
+        const val PROFILES = "profiles"
         const val REQUESTS = "requests"
         const val MESSAGES = "messages"
         const val MESSAGE_LIMIT = 500L

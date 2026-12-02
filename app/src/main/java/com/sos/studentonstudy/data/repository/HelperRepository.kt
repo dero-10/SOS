@@ -86,8 +86,9 @@ class HelperRepositoryImpl(
                     )
                 }
             }
+            // Someone who stopped helping (or a chat-only contact) stays cached for their chats but leaves the list.
             val keep = profiles.map { it.id }.toSet()
-            helperDao.allRemote().filter { it.remoteId !in keep }.forEach { helperDao.delete(it) }
+            helperDao.allRemote().filter { it.listed && it.remoteId !in keep }.forEach { helperDao.unlist(it.id) }
         }.onFailure { Log.w(TAG, "Helper refresh failed", it) }.isSuccess
     }
 

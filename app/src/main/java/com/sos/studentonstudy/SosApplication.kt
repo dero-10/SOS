@@ -45,10 +45,10 @@ class AppContainer(context: Context) {
         database.replyDao(), database.requestDao(), database.helperDao(), database.userDao(), session, supabase
     )
     val requestRepository = RequestRepository(
-        database.requestDao(), database.userDao(), database.helperDao(), session,
+        database.requestDao(), database.userDao(), database.helperDao(), database.transactionDao(), session,
         RequestImageFiles(context, database.requestDao()), supabase,
         onRefreshed = { replyRepository.refresh() }
-    )
+    ).apply { onBalanceChanged = { authRepository.refreshWallet() } }
     val chatRepository = ChatRepositoryImpl(database.chatDao(), database.requestDao(), database.helperDao(), session, supabase)
 
     init {

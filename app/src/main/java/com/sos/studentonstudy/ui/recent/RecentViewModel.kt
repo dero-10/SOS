@@ -2,6 +2,7 @@ package com.sos.studentonstudy.ui.recent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sos.studentonstudy.data.local.RequestStatus
 import com.sos.studentonstudy.data.repository.HelperRepository
 import com.sos.studentonstudy.data.repository.ReplyRepository
 import com.sos.studentonstudy.data.repository.RequestRepository
@@ -19,11 +20,23 @@ data class HistoryRequest(
     val sentTo: String?,
     val createdAt: Long,
     /** "2 hours ago" style label, computed against the injected clock. */
-    val timeAgo: String
+    val timeAgo: String,
+    /** Answer-flow step (see RequestStatus); "open" shows the Figma Answered / Floating pill. */
+    val status: String = RequestStatus.OPEN
 ) {
     /** "Answered" once anyone replied, "Floating" while it still waits for an answer. */
     val answered: Boolean get() = answers > 0
 }
+
+/** A request the user is helping with, as shown under History → To Do. */
+data class HistoryTodo(
+    val requestId: Long,
+    val title: String,
+    val authorName: String,
+    val budget: Long,
+    val status: String,
+    val timeAgo: String
+)
 
 /** A reply the user wrote, as shown under History → My Answers. */
 data class HistoryAnswer(
@@ -37,10 +50,11 @@ data class HistoryAnswer(
 data class RecentUiState(
     val myRequests: List<HistoryRequest> = emptyList(),
     val myAnswers: List<HistoryAnswer> = emptyList(),
+    val todo: List<HistoryTodo> = emptyList(),
     val loading: Boolean = true
 )
 
-/** History tab: the user's own requests and answers from Room, newest first. */
+/** History tab: the user's own requests, their answers and (for Mentors/Teachers) the To Do list, from Room. */
 class RecentViewModel(
     requests: RequestRepository,
     replies: ReplyRepository,
@@ -48,7 +62,12 @@ class RecentViewModel(
     /** Current time in millis; injectable so tests can pin "now". */
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
-    val uiState: StateFlow<RecentUiState> = combine(requests.myRequests, replies.myReplies, helpers.helpers) { mine, myReplies, helperList ->
+    val uiState: StateFlow<RecentUiState> = combine(
+        requests.myRequests,
+        replies.myReplies,
+        helpers.helpers,
+        requests.assignedToMe
+    ) { mine, myReplies, helperList, assigned ->
         val helperNames = helperList.associate { it.id to it.name }
         val nowMillis = now()
         RecentUiState(
@@ -62,7 +81,17 @@ class RecentViewModel(
                         answers = item.replyCount,
                         sentTo = request.helperId?.let { helperNames[it] ?: "a helper" },
                         createdAt = request.createdAt,
-                        timeAgo = formatRelativeTime(request.createdAt, nowMillis)
+                        timeAgo = formatRelativeTime(request.createdAt, nowMillis),
+                        status = request.status
+                    )
+                },
+            // Work still to do first, then finished ones.
+            todo = assigned
+                .sortedWith(compareBy({ it.request.status == RequestStatus.DONE }, { -it.request.createdAt }))
+                .map {
+                    HistoryTodo(
+                        it.request.id, it.request.title, it.authorName, it.request.budget, it.request.status,
+                        formatRelativeTime(it.request.createdAt, nowMillis)
                     )
                 },
             myAnswers = myReplies

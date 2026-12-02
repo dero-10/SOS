@@ -124,12 +124,13 @@ private fun MessageBubble(message: ChatMessageEntity) {
             }
         }
         if (message.isRequest) {
+            // A Mentor/Teacher sees the student's request bubble on the left.
             Text(
-                "Request has been sent.",
+                if (message.fromMe) "Request has been sent." else "Sent you a request.",
                 color = SosMuted,
                 fontSize = 12.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.padding(top = 6.dp, end = 4.dp)
+                textAlign = if (message.fromMe) TextAlign.End else TextAlign.Start,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
             )
         }
     }

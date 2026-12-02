@@ -57,4 +57,25 @@ internal val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+/** v8: helpers.listed, so students who chat with a Mentor/Teacher can be cached without showing up as helpers. */
+internal val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE helpers ADD COLUMN listed INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
+/** v9: answer flow on requests (status, answer, revision note, assigned to me, rated) and server ids on transactions. */
+internal val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE requests ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
+        db.execSQL("ALTER TABLE requests ADD COLUMN answer TEXT")
+        db.execSQL("ALTER TABLE requests ADD COLUMN answerLink TEXT")
+        db.execSQL("ALTER TABLE requests ADD COLUMN revisionNote TEXT")
+        db.execSQL("ALTER TABLE requests ADD COLUMN assignedToMe INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE requests ADD COLUMN rated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN remoteId INTEGER")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_transactions_remoteId ON transactions (remoteId)")
+    }
+}
+
+internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)

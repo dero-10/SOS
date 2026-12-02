@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Payments
@@ -61,6 +62,13 @@ import coil.compose.SubcomposeAsyncImage
 import com.sos.studentonstudy.data.AppLanguage
 import com.sos.studentonstudy.data.ThemeMode
 import com.sos.studentonstudy.data.local.UserEntity
+import com.sos.studentonstudy.data.repository.ROLE_STUDENT
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.sos.studentonstudy.ui.TagChip
+import com.sos.studentonstudy.ui.StatBox
+import com.sos.studentonstudy.data.local.expertiseList
+import com.sos.studentonstudy.data.repository.Reputation
 import com.sos.studentonstudy.ui.BackTopBar
 import com.sos.studentonstudy.ui.ConfirmDialog
 import com.sos.studentonstudy.ui.InitialAvatar
@@ -92,6 +100,8 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
+    val reputation by viewModel.reputation.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshReputation() }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -107,6 +117,7 @@ fun ProfileScreen(
         if (form == null) {
             ProfileContent(
                 user = state.user,
+                reputation = reputation,
                 themeMode = themeMode,
                 language = language,
                 onEdit = viewModel::startEditing,
@@ -115,6 +126,7 @@ fun ProfileScreen(
                 onBalanceAction = viewModel::openBalanceDialog,
                 onOpenLanguage = onOpenLanguage,
                 onOpenDisplay = onOpenDisplay,
+                onChangeRole = viewModel::openRoleDialog,
                 onLogout = viewModel::requestLogout
             )
         } else {
@@ -125,6 +137,9 @@ fun ProfileScreen(
 
     state.balanceDialog?.let { dialog ->
         BalanceAmountDialog(dialog, viewModel::onAmountChange, viewModel::confirmBalance, viewModel::dismissBalanceDialog)
+    }
+    state.roleDialog?.let { dialog ->
+        RoleDialogView(dialog, viewModel::onRoleDialogSelect, viewModel::saveRole, viewModel::dismissRoleDialog)
     }
     state.linkedinDialog?.let { dialog ->
         LinkedinLinkDialog(
@@ -161,6 +176,7 @@ private fun ThemeMode.rowLabel(): String = when (this) {
 @Composable
 private fun ProfileContent(
     user: UserEntity?,
+    reputation: Reputation?,
     themeMode: ThemeMode,
     language: AppLanguage,
     onEdit: () -> Unit,
@@ -169,6 +185,7 @@ private fun ProfileContent(
     onBalanceAction: (BalanceAction) -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenDisplay: () -> Unit,
+    onChangeRole: () -> Unit,
     onLogout: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
@@ -179,7 +196,7 @@ private fun ProfileContent(
             Modifier
                 .padding(top = 188.dp)
                 .fillMaxWidth()
-                .height(900.dp)
+                .height(1400.dp)
                 .background(SosSurface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
         )
         Column(modifier = Modifier.padding(top = 140.dp)) {
@@ -240,8 +257,12 @@ private fun ProfileContent(
                     }
                 }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(28.dp))
+            ReputationSection(reputation, Modifier.padding(horizontal = 24.dp))
+            user?.let { ExpertiseSection(it, Modifier.padding(horizontal = 24.dp)) }
+            Spacer(Modifier.height(28.dp))
             Column(modifier = Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingRow({ RowIcon(Icons.Outlined.Badge) }, "Role", user?.role?.ifBlank { null } ?: ROLE_STUDENT, onChangeRole)
                 SettingRow({ RowIcon(Icons.Outlined.Language) }, "Language", language.label, onOpenLanguage)
                 SettingRow({ RowIcon(Icons.Outlined.PhoneAndroid) }, "Display", themeMode.rowLabel(), onOpenDisplay)
                 if (linkedinUrl.isBlank()) {
@@ -381,5 +402,48 @@ private fun EditProfileContent(form: ProfileForm, viewModel: ProfileViewModel) {
             )
         }
         SosButton("Save", viewModel::save, modifier = Modifier.padding(horizontal = 40.dp, vertical = 20.dp))
+    }
+}
+
+/** Figma profile diagram → Reputation: Questions Answered, Rating, Total Earnings, Success Rate. */
+@Composable
+private fun ReputationSection(reputation: Reputation?, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text("Reputation", color = SosText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatBox(reputation?.questionsAnswered?.toString() ?: "–", "Questions Answered", Modifier.weight(1f))
+            StatBox(
+                reputation?.let { if (it.reviews == 0) "–" else "%.1f \u2605".format(it.rating) } ?: "–",
+                "Rating",
+                Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatBox(reputation?.let { formatIdr(it.totalEarnings) } ?: "–", "Total Earnings", Modifier.weight(1f))
+            StatBox(reputation?.successRate?.let { "$it%" } ?: "–", "Success Rate", Modifier.weight(1f))
+        }
+    }
+}
+
+/** Figma profile diagram → Expertise: skills chosen in setup and the experience line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExpertiseSection(user: UserEntity, modifier: Modifier = Modifier) {
+    val skills = user.expertiseList()
+    if (skills.isEmpty() && user.experience.isBlank()) return
+    Column(modifier = modifier.fillMaxWidth().padding(top = 24.dp)) {
+        Text("Expertise", color = SosText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        if (skills.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                skills.forEach { TagChip(it) }
+            }
+        }
+        if (user.experience.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(user.experience, color = SosMuted, fontSize = 14.sp)
+        }
     }
 }

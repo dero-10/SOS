@@ -1,5 +1,9 @@
 package com.sos.studentonstudy.ui.recent
 
+import androidx.compose.material.icons.outlined.PersonOutline
+import com.sos.studentonstudy.ui.request.RequestStatusPill
+import com.sos.studentonstudy.ui.formatIdr
+import com.sos.studentonstudy.data.local.RequestStatus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,7 +80,7 @@ fun RecentScreen(
             contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 36.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SegmentedTabs(listOf("My Requests", "My Answers"), selected = tab, onSelect = { tab = it }) }
+            item { SegmentedTabs(listOf("My Requests", "My Answers", "To Do"), selected = tab, onSelect = { tab = it }) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = SosPurple, modifier = Modifier.size(20.dp))
@@ -96,11 +100,20 @@ fun RecentScreen(
                 tab == 0 -> items(state.myRequests, key = { "request-${it.requestId}" }) { request ->
                     RequestHistoryCard(request, onClick = { onOpenRequest(request.requestId) })
                 }
-                state.myAnswers.isEmpty() -> item {
+                tab == 1 && state.myAnswers.isEmpty() -> item {
                     EmptyState("No answers yet", "Requests you answer will show up here.")
                 }
-                else -> items(state.myAnswers, key = { "reply-${it.replyId}" }) { answer ->
+                tab == 1 -> items(state.myAnswers, key = { "reply-${it.replyId}" }) { answer ->
                     AnswerHistoryCard(answer, onClick = { onOpenRequest(answer.requestId) })
+                }
+                state.todo.isEmpty() -> item {
+                    EmptyState(
+                        "Nothing to do yet",
+                        "When a student accepts your help or sends you a request, it shows up here. Set your role to Mentor or Teacher in Profile to be listed as a helper."
+                    )
+                }
+                else -> items(state.todo, key = { "todo-${it.requestId}" }) { todo ->
+                    TodoCard(todo, onClick = { onOpenRequest(todo.requestId) })
                 }
             }
         }
@@ -165,7 +178,23 @@ private fun RequestHistoryCard(request: HistoryRequest, onClick: () -> Unit) {
             Text(request.timeAgo, color = SosMuted, fontSize = 11.sp, maxLines = 1)
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            StatusPill(request.answered)
+            if (request.status == RequestStatus.OPEN) StatusPill(request.answered) else RequestStatusPill(request.status)
+        }
+    }
+}
+
+@Composable
+private fun TodoCard(todo: HistoryTodo, onClick: () -> Unit) {
+    HistoryCard(onClick) {
+        Text(todo.title, color = SosText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MetaText(Icons.Outlined.PersonOutline, todo.authorName, Modifier.weight(1f, fill = false))
+            Text("  ·  ", color = SosMuted, fontSize = 13.sp)
+            Text(formatIdr(todo.budget), color = SosMuted, fontSize = 12.sp, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            RequestStatusPill(todo.status)
         }
     }
 }

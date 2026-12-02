@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -32,6 +34,8 @@ import com.sos.studentonstudy.ui.SosTextField
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.formatIdr
+import com.sos.studentonstudy.ui.setup.RoleCard
+import com.sos.studentonstudy.ui.setup.roleOptions
 
 private val AmountPresets = listOf(50_000L, 100_000L, 250_000L)
 
@@ -131,6 +135,36 @@ internal fun LinkedinLinkDialog(
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save", color = SosPurple, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = SosMuted) } },
+        containerColor = SosSurface,
+        titleContentColor = SosText
+    )
+}
+
+/** "Who are you?" again, from Profile -> Role. Same cards as the setup step. */
+@Composable
+internal fun RoleDialogView(dialog: RoleDialog, onSelect: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Your role", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Mentors and teachers are listed under Explore → Helper, so students can chat with them and send them requests.",
+                    color = SosMuted,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(16.dp))
+                roleOptions.forEach { option ->
+                    RoleCard(option, selected = dialog.role == option.role) { onSelect(option.role) }
+                    Spacer(Modifier.height(10.dp))
+                }
+                dialog.error?.let { Text(it, color = SosError, fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, enabled = !dialog.saving) { Text("Save", color = SosPurple, fontWeight = FontWeight.SemiBold) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = SosMuted) } },
         containerColor = SosSurface,
         titleContentColor = SosText

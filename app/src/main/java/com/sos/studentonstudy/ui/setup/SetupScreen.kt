@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sos.studentonstudy.data.repository.ROLE_MENTOR
+import com.sos.studentonstudy.data.repository.ROLE_STUDENT
+import com.sos.studentonstudy.data.repository.ROLE_TEACHER
 import com.sos.studentonstudy.ui.FilledField
 import com.sos.studentonstudy.ui.InitialAvatar
 import com.sos.studentonstudy.ui.LinkedInLogo
@@ -95,9 +98,9 @@ fun SetupScreen(onFinished: () -> Unit, viewModel: SetupViewModel = viewModel(fa
 
 // ---- Who are you? (Figma 07) ----
 
-private class RoleOption(val role: String, val description: String, val icon: ImageVector)
+internal class RoleOption(val role: String, val description: String, val icon: ImageVector)
 
-private val roleOptions = listOf(
+internal val roleOptions = listOf(
     RoleOption(ROLE_STUDENT, "Ask questions and get help with assignments, projects, and exams.", Icons.Outlined.School),
     RoleOption(ROLE_MENTOR, "Share your skills, answer requests, and earn rewards for helping.", Icons.Outlined.Groups),
     RoleOption(ROLE_TEACHER, "Guide students in your subjects and share verified learning material.", Icons.Outlined.CoPresent)
@@ -124,7 +127,7 @@ private fun RoleStep(state: SetupUiState, viewModel: SetupViewModel) {
 }
 
 @Composable
-private fun RoleCard(option: RoleOption, selected: Boolean, onClick: () -> Unit) {
+internal fun RoleCard(option: RoleOption, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier

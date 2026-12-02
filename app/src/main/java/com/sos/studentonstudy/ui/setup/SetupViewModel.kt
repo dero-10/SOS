@@ -8,7 +8,9 @@ import com.sos.studentonstudy.SosApplication
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.local.expertiseList
 import com.sos.studentonstudy.data.local.interestList
+import com.sos.studentonstudy.data.repository.ALL_ROLES
 import com.sos.studentonstudy.data.repository.AuthRepository
+import com.sos.studentonstudy.data.repository.ROLE_STUDENT
 import com.sos.studentonstudy.ui.displayLinkedin
 import com.sos.studentonstudy.ui.normalizeLinkedin
 import kotlinx.coroutines.Dispatchers
@@ -31,9 +33,6 @@ enum class SetupStep(val dot: Int?) {
     Notifications(null)
 }
 
-internal const val ROLE_STUDENT = "Student"
-internal const val ROLE_MENTOR = "Mentor"
-internal const val ROLE_TEACHER = "Teacher"
 internal const val MIN_EXPERTISE = 3
 
 data class SetupUiState(
@@ -89,7 +88,7 @@ class SetupViewModel(private val app: SosApplication, private val auth: AuthRepo
 
     private fun prefill(u: UserEntity) = _uiState.update {
         it.copy(
-            role = u.role.takeIf { r -> r in listOf(ROLE_STUDENT, ROLE_MENTOR, ROLE_TEACHER) } ?: it.role,
+            role = u.role.takeIf { r -> r in ALL_ROLES } ?: it.role,
             name = it.name.ifEmpty { u.name },
             university = it.university.ifEmpty { u.university },
             major = it.major.ifEmpty { u.major },
@@ -128,7 +127,7 @@ class SetupViewModel(private val app: SosApplication, private val auth: AuthRepo
     // Who are you?
     fun onRoleSelected(role: String) = _uiState.update { it.copy(role = role) }
 
-    fun submitRole() = save(SetupStep.ConnectLinkedin) { auth.updateRole(_uiState.value.role); true }
+    fun submitRole() = save(SetupStep.ConnectLinkedin) { auth.updateRole(_uiState.value.role) }
 
     // Connect LinkedIn
     fun onLinkedinInputChange(value: String) = _uiState.update { it.copy(linkedinInput = value, linkedinInputError = null, error = null) }
@@ -213,7 +212,7 @@ class SetupViewModel(private val app: SosApplication, private val auth: AuthRepo
         }
         // Keep the order of the subject list rather than the tap order.
         val ordered = EXPERTISE_GROUPS.flatMap { it.second }.filter { it in chosen } + chosen.filter { s -> EXPERTISE_GROUPS.none { s in it.second } }
-        save(SetupStep.Interests) { auth.updateExpertise(ordered); true }
+        save(SetupStep.Interests) { auth.updateExpertise(ordered) }
     }
 
     // What do you want to learn?

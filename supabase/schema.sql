@@ -62,6 +62,15 @@ create table if not exists public.requests (
     status           text not null default 'open' check (status in ('open', 'in_progress', 'done', 'cancelled')),
     created_at       timestamptz not null default now()
 );
+-- Answer flow (Accept Help -> To Do -> Submit Answer -> Verify / Revise -> Reward). helper_id doubles as
+-- "the helper working on it": set when a request is sent privately, or when the author accepts a reply.
+alter table public.requests add column if not exists answer        text;
+alter table public.requests add column if not exists answer_link   text;
+alter table public.requests add column if not exists revision_note text;
+alter table public.requests add column if not exists submitted_at  timestamptz;
+alter table public.requests drop constraint if exists requests_status_check;
+alter table public.requests add constraint requests_status_check
+    check (status in ('open', 'in_progress', 'submitted', 'done', 'cancelled'));
 create index if not exists requests_user_idx on public.requests (user_id);
 create index if not exists requests_helper_idx on public.requests (helper_id);
 create index if not exists requests_feed_idx on public.requests (created_at desc) where helper_id is null;
@@ -126,6 +135,19 @@ where p.is_helper
 group by p.id;
 
 -- ---------------------------------------------------------------------------
+-- Wallet history (Profile -> Balance -> Transaction History). Written only by the functions below.
+-- ---------------------------------------------------------------------------
+create table if not exists public.wallet_events (
+    id          bigint generated always as identity primary key,
+    user_id     uuid not null references public.profiles (id) on delete cascade,
+    title       text not null,
+    amount      bigint not null,      -- positive = money in, negative = money out
+    request_id  bigint references public.requests (id) on delete set null,
+    created_at  timestamptz not null default now()
+);
+create index if not exists wallet_events_user_idx on public.wallet_events (user_id, created_at desc);
+
+-- ---------------------------------------------------------------------------
 -- Balance changes go through this function only (clients cannot write `balance` directly).
 -- Top up / withdraw are still simulated: there is no payment gateway yet.
 -- Returns the new balance, or null when the balance would go below zero.
@@ -139,11 +161,107 @@ begin
        set balance = balance + delta
      where id = auth.uid() and balance + delta >= 0
     returning balance into new_balance;
+    if new_balance is not null then
+        insert into public.wallet_events (user_id, title, amount)
+        values (auth.uid(), case when delta >= 0 then 'Bought credits' else 'Withdrew to bank' end, delta);
+    end if;
     return new_balance;
 end;
 $$;
 revoke all on function public.adjust_balance(bigint) from public, anon;
 grant execute on function public.adjust_balance(bigint) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Answer flow. Each step is a function so nobody can skip a step or move money directly.
+-- They return 'ok' or a short reason the app turns into a message.
+-- ---------------------------------------------------------------------------
+
+-- Requester accepts one of the helpers who replied.
+create or replace function public.accept_help(p_request bigint, p_helper uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+    r public.requests;
+begin
+    select * into r from public.requests where id = p_request for update;
+    if r.id is null or r.user_id <> auth.uid() or p_helper = auth.uid() then return 'not_allowed'; end if;
+    if r.status <> 'open' or r.helper_id is not null then return 'already_taken'; end if;
+    if not exists (select 1 from public.replies where request_id = p_request and author_id = p_helper) then
+        return 'no_reply';
+    end if;
+    update public.requests set helper_id = p_helper, status = 'in_progress' where id = p_request;
+    return 'ok';
+end;
+$$;
+
+-- The helper working on a request hands in an answer (also used again after "Revise").
+create or replace function public.submit_answer(p_request bigint, p_answer text, p_link text)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+    r public.requests;
+begin
+    select * into r from public.requests where id = p_request for update;
+    if r.id is null or r.helper_id is distinct from auth.uid() then return 'not_allowed'; end if;
+    if r.status not in ('open', 'in_progress') then return 'wrong_status'; end if;
+    if char_length(trim(coalesce(p_answer, ''))) = 0 then return 'empty'; end if;
+    update public.requests
+       set answer = trim(p_answer), answer_link = nullif(trim(coalesce(p_link, '')), ''),
+           status = 'submitted', submitted_at = now(), revision_note = null
+     where id = p_request;
+    return 'ok';
+end;
+$$;
+
+-- Requester verifies the answer (pays the budget to the helper) or sends it back for revision.
+create or replace function public.review_answer(p_request bigint, p_accept boolean, p_note text)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+    r public.requests;
+begin
+    select * into r from public.requests where id = p_request for update;
+    if r.id is null or r.user_id <> auth.uid() or r.helper_id is null then return 'not_allowed'; end if;
+    if r.status <> 'submitted' then return 'wrong_status'; end if;
+    if not p_accept then
+        update public.requests
+           set status = 'in_progress',
+               revision_note = coalesce(nullif(trim(coalesce(p_note, '')), ''), 'Please revise your answer.')
+         where id = p_request;
+        return 'revise';
+    end if;
+    if r.budget > 0 then
+        update public.profiles set balance = balance - r.budget where id = r.user_id and balance >= r.budget;
+        if not found then return 'insufficient'; end if;
+        update public.profiles set balance = balance + r.budget where id = r.helper_id;
+        insert into public.wallet_events (user_id, title, amount, request_id) values
+            (r.user_id, 'Paid for "' || r.title || '"', -r.budget, r.id),
+            (r.helper_id, 'Reward for "' || r.title || '"', r.budget, r.id);
+    end if;
+    update public.requests set status = 'done' where id = p_request;
+    return 'ok';
+end;
+$$;
+
+-- Profile -> Reputation for the signed-in user.
+create or replace function public.my_reputation()
+returns json language sql stable security definer set search_path = public as $$
+    select json_build_object(
+        'answered', (select count(*) from public.replies where author_id = auth.uid()),
+        'rating',   coalesce((select round(avg(stars)::numeric, 1) from public.reviews where helper_id = auth.uid()), 0),
+        'reviews',  (select count(*) from public.reviews where helper_id = auth.uid()),
+        'done',     (select count(*) from public.requests where helper_id = auth.uid() and status = 'done'),
+        'accepted', (select count(*) from public.requests where helper_id = auth.uid() and status <> 'open'),
+        'earnings', coalesce((select sum(amount) from public.wallet_events
+                              where user_id = auth.uid() and amount > 0 and request_id is not null), 0)
+    );
+$$;
+
+revoke all on function public.accept_help(bigint, uuid) from public, anon;
+revoke all on function public.submit_answer(bigint, text, text) from public, anon;
+revoke all on function public.review_answer(bigint, boolean, text) from public, anon;
+revoke all on function public.my_reputation() from public, anon;
+grant execute on function public.accept_help(bigint, uuid) to authenticated;
+grant execute on function public.submit_answer(bigint, text, text) to authenticated;
+grant execute on function public.review_answer(bigint, boolean, text) to authenticated;
+grant execute on function public.my_reputation() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security
@@ -153,6 +271,7 @@ alter table public.requests enable row level security;
 alter table public.replies  enable row level security;
 alter table public.messages enable row level security;
 alter table public.reviews  enable row level security;
+alter table public.wallet_events enable row level security;
 
 -- Profiles: any signed-in user can read (needed for author names, helper list); only you can edit yours.
 drop policy if exists "profiles readable" on public.profiles;
@@ -173,11 +292,16 @@ drop policy if exists "requests own insert" on public.requests;
 create policy "requests own insert" on public.requests for insert to authenticated
     with check (user_id = auth.uid());
 drop policy if exists "requests own update" on public.requests;
+-- Only open requests can be edited or deleted; after that the answer-flow functions own the row.
 create policy "requests own update" on public.requests for update to authenticated
-    using (user_id = auth.uid()) with check (user_id = auth.uid());
+    using (user_id = auth.uid() and status = 'open') with check (user_id = auth.uid());
+-- Status, helper and answer columns are not client-writable (accept_help / submit_answer / review_answer).
+revoke update on public.requests from authenticated;
+grant update (title, details, tags, estimated_time, deadline, budget, attachment_name, image_path)
+    on public.requests to authenticated;
 drop policy if exists "requests own delete" on public.requests;
 create policy "requests own delete" on public.requests for delete to authenticated
-    using (user_id = auth.uid());
+    using (user_id = auth.uid() and status = 'open');
 
 -- Replies: readable when the request is readable; written as yourself.
 drop policy if exists "replies readable" on public.replies;
@@ -205,7 +329,13 @@ drop policy if exists "reviews by requester" on public.reviews;
 create policy "reviews by requester" on public.reviews for insert to authenticated
     with check (reviewer_id = auth.uid()
                 and exists (select 1 from public.requests q
-                            where q.id = reviews.request_id and q.user_id = auth.uid() and q.helper_id = reviews.helper_id));
+                            where q.id = reviews.request_id and q.user_id = auth.uid()
+                              and q.helper_id = reviews.helper_id and q.status = 'done'));
+
+-- Wallet history: you only see your own; rows are written by the functions above.
+drop policy if exists "wallet events own" on public.wallet_events;
+create policy "wallet events own" on public.wallet_events for select to authenticated
+    using (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
 -- Realtime for chat (the app subscribes to new messages)

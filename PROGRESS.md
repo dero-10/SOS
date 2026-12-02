@@ -156,6 +156,33 @@ Notes:
 - Still local while online: requests sent privately to a helper ("Chat Helper") and replies, because helpers and chat are not on the server yet (steps 5–7).
 - No pull-to-refresh or realtime for requests yet; the feed refreshes when Home or Explore opens.
 
+## Roles: Student / Mentor / Teacher
+
+- "Who are you?" (setup) and Profile -> Role both call `AuthRepository.updateRole`. Mentor and Teacher are helper roles (`isHelperRole`): online this sets `profiles.is_helper = true`, so the account appears in Explore -> Helper on other devices and can be sent requests; Student sets it back to false. "Set your expertise" is also sent as `profiles.skills`.
+- On login the server decides: `is_helper` true -> local role Mentor (unless it is already Teacher), false -> Student. Mentor vs Teacher is kept in Room only.
+- A Mentor/Teacher receives chats from students. Those students are cached in `helpers` with `listed = false` (Room v8, `MIGRATION_7_8`) so the chat can show them without listing them as helpers. Helpers who switch back to Student are unlisted, not deleted, so their chats stay.
+- Offline mode has only the seeded helpers, so switching role there changes nothing visible.
+
+## Answer flow (Figma "request Helper" + "Answer flow" diagram)
+
+Accept Help -> To Do -> Submit Answer -> Verify (pay) / Revise -> Rate. `requests.helper_id` means "the helper working on it" (set by a private "Chat Helper" request or by Accept Help); `requests.status` is open / in_progress / submitted / done.
+
+| Step | Who | Where | Server |
+|---|---|---|---|
+| Accept Help, Chat with Helper | author | reply cards on own request (`ui/request/AnswerFlowSection.kt`) | `accept_help()` |
+| To Do, Submit Answer | helper (Mentor/Teacher) | History -> To Do tab, request detail | `submit_answer()` |
+| Verify & pay / Revise | author | request detail status card | `review_answer()` moves the budget author -> helper and writes `wallet_events` |
+| Rate helper | author | request detail after Done | insert into `reviews` (feeds rating + Recent Helps) |
+| Reputation | anyone | Profile (Questions Answered, Rating, Total Earnings, Success Rate) + Expertise chips | `my_reputation()` |
+
+- Payment happens on Verify, not on Accept (no escrow). Verify fails with "balance too low" if the author spent the money in between.
+- The server blocks shortcuts: request status/helper/answer columns are not client-writable, open requests are the only ones that can be edited or deleted, and reviews need status `done`.
+- Online the Balance history comes from `wallet_events` (Room `transactions.remoteId`); offline it stays local.
+- Offline demo: seeded helpers cannot act, so after Accept Help (and after Revise) the seeded helper's answer is filled in automatically; Verify takes the budget from the local balance and Rate updates the helper's local rating and Recent Helps.
+- Room v9 (`MIGRATION_8_9`): requests.status/answer/answerLink/revisionNote/assignedToMe/rated, transactions.remoteId.
+- **Run `supabase/schema.sql` again** in the SQL editor before using this build online: the app now reads `requests.status` and friends, and the request feed fails to load until those columns exist.
+- Not tested yet against a live Supabase project with two accounts, nor on the emulator.
+
 ## Still open
 
 - [ ] Emulator testing of: image picking, Withdraw, edit/delete request, LinkedIn field, rotation on new screens, and a visual pass over dark mode.
