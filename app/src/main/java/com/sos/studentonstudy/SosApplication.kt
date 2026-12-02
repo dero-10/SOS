@@ -3,6 +3,7 @@ package com.sos.studentonstudy
 import android.app.Application
 import android.content.Context
 import com.sos.studentonstudy.data.AppSettings
+import com.sos.studentonstudy.data.AppSettingsImpl
 import com.sos.studentonstudy.data.RequestImageFiles
 import com.sos.studentonstudy.data.SessionManager
 import com.sos.studentonstudy.data.seedDatabase
@@ -12,7 +13,7 @@ import com.sos.studentonstudy.data.repository.AuthRepositoryImpl
 import com.sos.studentonstudy.data.repository.ChatRepositoryImpl
 import com.sos.studentonstudy.data.repository.HelperRepositoryImpl
 import com.sos.studentonstudy.data.repository.ReplyRepository
-import com.sos.studentonstudy.data.repository.RequestRepository
+import com.sos.studentonstudy.data.repository.RequestRepositoryImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,13 +39,13 @@ class AppContainer(context: Context) {
     private val session = SessionManager(context)
     /** Null when local.properties has no Supabase keys: the app then runs offline only. */
     private val supabase = SupabaseProvider.createOrNull()
-    val settings = AppSettings(context)
+    val settings: AppSettings = AppSettingsImpl(context)
     val authRepository = AuthRepositoryImpl(database.userDao(), database.transactionDao(), session, supabase, appScope)
     val helperRepository = HelperRepositoryImpl(database.helperDao(), supabase)
     val replyRepository = ReplyRepository(
         database.replyDao(), database.requestDao(), database.helperDao(), database.userDao(), session, supabase
     )
-    val requestRepository = RequestRepository(
+    val requestRepository = RequestRepositoryImpl(
         database.requestDao(), database.userDao(), database.helperDao(), database.transactionDao(), session,
         RequestImageFiles(context, database.requestDao()), supabase,
         onRefreshed = { replyRepository.refresh() }

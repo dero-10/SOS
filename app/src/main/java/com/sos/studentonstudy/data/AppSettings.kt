@@ -37,8 +37,21 @@ enum class FontSize(val label: String, val scale: Float) {
     }
 }
 
-/** Display preferences and first-run flags, kept in SharedPreferences and exposed as flows. */
-class AppSettings(context: Context) {
+/** Display preferences and first-run flags, exposed as flows; tests can supply an in-memory version. */
+interface AppSettings {
+    val themeMode: StateFlow<ThemeMode>
+    val fontSize: StateFlow<FontSize>
+    val language: StateFlow<AppLanguage>
+    /** True once the user has passed the onboarding page (Get Started, Skip or Log in). */
+    val onboardingSeen: StateFlow<Boolean>
+    fun setThemeMode(mode: ThemeMode)
+    fun setFontSize(size: FontSize)
+    fun setLanguage(language: AppLanguage)
+    fun markOnboardingSeen()
+}
+
+/** [AppSettings] kept in SharedPreferences. */
+class AppSettingsImpl(context: Context) : AppSettings {
     private val prefs = context.getSharedPreferences("sos_settings", Context.MODE_PRIVATE)
 
     private val _themeMode = MutableStateFlow(
@@ -50,28 +63,27 @@ class AppSettings(context: Context) {
     private val _language = MutableStateFlow(AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null)))
     private val _onboardingSeen = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING, false))
 
-    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
-    val fontSize: StateFlow<FontSize> = _fontSize.asStateFlow()
-    val language: StateFlow<AppLanguage> = _language.asStateFlow()
-    /** True once the user has passed the onboarding page (Get Started, Skip or Log in). */
-    val onboardingSeen: StateFlow<Boolean> = _onboardingSeen.asStateFlow()
+    override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    override val fontSize: StateFlow<FontSize> = _fontSize.asStateFlow()
+    override val language: StateFlow<AppLanguage> = _language.asStateFlow()
+    override val onboardingSeen: StateFlow<Boolean> = _onboardingSeen.asStateFlow()
 
-    fun setThemeMode(mode: ThemeMode) {
+    override fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
         _themeMode.value = mode
     }
 
-    fun setFontSize(size: FontSize) {
+    override fun setFontSize(size: FontSize) {
         prefs.edit().putString(KEY_FONT, size.name).apply()
         _fontSize.value = size
     }
 
-    fun setLanguage(language: AppLanguage) {
+    override fun setLanguage(language: AppLanguage) {
         prefs.edit().putString(KEY_LANGUAGE, language.code).apply()
         _language.value = language
     }
 
-    fun markOnboardingSeen() {
+    override fun markOnboardingSeen() {
         prefs.edit().putBoolean(KEY_ONBOARDING, true).apply()
         _onboardingSeen.value = true
     }
