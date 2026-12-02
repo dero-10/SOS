@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.onboarding
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.PageIndicator
 import com.sos.studentonstudy.ui.SosButton
 import com.sos.studentonstudy.ui.SosError
@@ -39,7 +39,6 @@ import com.sos.studentonstudy.ui.SosSuccessText
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.SosWordmark
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.Text
@@ -53,7 +52,7 @@ private val NadiaOrange = Color(0xFFF59E0B)
 fun OnboardingScreen(
     onGetStarted: () -> Unit,
     onLogin: () -> Unit,
-    viewModel: OnboardingViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     fun leave(next: () -> Unit) {
         viewModel.markSeen()

@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.profile
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.FontSize
 import com.sos.studentonstudy.data.ThemeMode
 import com.sos.studentonstudy.ui.PurpleHeader
@@ -47,11 +47,10 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosRow
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.Text
 
 @Composable
-fun DisplayScreen(onBack: () -> Unit, viewModel: ProfileViewModel = viewModel(factory = SosViewModelFactory)) {
+fun DisplayScreen(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val currentTheme by viewModel.themeMode.collectAsStateWithLifecycle()
     val currentFont by viewModel.fontSize.collectAsStateWithLifecycle()
     var theme by rememberSaveable(currentTheme) { mutableStateOf(currentTheme) }

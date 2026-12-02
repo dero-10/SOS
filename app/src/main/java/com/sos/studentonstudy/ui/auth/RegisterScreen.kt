@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.auth
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,11 +12,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.FilledField
 import com.sos.studentonstudy.ui.SosButton
 import com.sos.studentonstudy.ui.SosPurple
-import com.sos.studentonstudy.ui.SosViewModelFactory
 
 /** Figma 04 "Sign Up". The real name is asked later, in setup → Complete your profile. */
 @Composable
@@ -23,7 +22,7 @@ fun RegisterScreen(
     onRegistered: () -> Unit,
     onLogin: () -> Unit,
     onBack: () -> Unit,
-    viewModel: RegisterViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RegisterViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.registered) { if (state.registered) onRegistered() }

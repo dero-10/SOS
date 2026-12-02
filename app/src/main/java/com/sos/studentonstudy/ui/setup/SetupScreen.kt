@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.setup
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,7 +53,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.repository.ROLE_MENTOR
 import com.sos.studentonstudy.data.repository.ROLE_STUDENT
 import com.sos.studentonstudy.data.repository.ROLE_TEACHER
@@ -69,7 +69,6 @@ import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosSuccessText
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.StepDots
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.VerifiedPill
@@ -81,7 +80,7 @@ import com.sos.studentonstudy.ui.displayLinkedin
  * System Back returns to the previous step; on the first step it is left to the app.
  */
 @Composable
-fun SetupScreen(onFinished: () -> Unit, viewModel: SetupViewModel = viewModel(factory = SosViewModelFactory)) {
+fun SetupScreen(onFinished: () -> Unit, viewModel: SetupViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(enabled = state.step != SetupStep.Role) { viewModel.back() }
 

@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.dashboard
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.HelperEntity
@@ -23,7 +25,8 @@ data class DashboardUiState(
 )
 
 /** Home tab: top helpers and the most-answered community requests, live from Room. */
-class DashboardViewModel(
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
     auth: AuthRepository,
     requests: RequestRepository,
     helpers: HelperRepository

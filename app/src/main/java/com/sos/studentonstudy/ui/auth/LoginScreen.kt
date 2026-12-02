@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.auth
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.FilledField
 import com.sos.studentonstudy.ui.SocialSignInRow
 import com.sos.studentonstudy.ui.SosButton
@@ -55,7 +55,6 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.SosWordmark
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.tr
@@ -65,7 +64,7 @@ import kotlinx.coroutines.launch
 fun LoginScreen(
     onLoggedIn: () -> Unit,
     onRegister: () -> Unit,
-    viewModel: LoginViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: LoginViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.loggedIn) { if (state.loggedIn) onLoggedIn() }

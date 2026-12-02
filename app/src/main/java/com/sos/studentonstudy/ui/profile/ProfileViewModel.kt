@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.profile
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.AppLanguage
@@ -69,7 +71,8 @@ private data class LocalState(
 )
 
 /** Profile, Language, Display Setting and Balance all share this ViewModel. */
-class ProfileViewModel(private val auth: AuthRepository, private val settings: AppSettings) : ViewModel() {
+@HiltViewModel
+class ProfileViewModel @Inject constructor(private val auth: AuthRepository, private val settings: AppSettings) : ViewModel() {
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val fontSize: StateFlow<FontSize> = settings.fontSize
     val language: StateFlow<AppLanguage> = settings.language

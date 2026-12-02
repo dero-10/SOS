@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.profile
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.SubcomposeAsyncImage
 import com.sos.studentonstudy.data.AppLanguage
 import com.sos.studentonstudy.data.ThemeMode
@@ -82,7 +82,6 @@ import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.displayLinkedin
 import com.sos.studentonstudy.ui.formatIdr
@@ -95,7 +94,7 @@ fun ProfileScreen(
     onOpenLanguage: () -> Unit,
     onOpenDisplay: () -> Unit,
     onOpenBalance: () -> Unit,
-    viewModel: ProfileViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()

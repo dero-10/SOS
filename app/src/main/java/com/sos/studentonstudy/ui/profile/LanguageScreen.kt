@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.profile
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.AppLanguage
 import com.sos.studentonstudy.ui.PurpleHeader
 import com.sos.studentonstudy.ui.SosBackground
@@ -41,7 +41,6 @@ import com.sos.studentonstudy.ui.SosCard
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.Text
 
 // Selection style of the Language and Display Setting frames (#DBEAFE fill, #2B7FFF border).
@@ -54,7 +53,7 @@ internal val SelectedFill: Color
         if (SosBackground.luminance() < 0.5f) SelectedBorder.copy(alpha = 0.22f) else SelectedFillLight
 
 @Composable
-fun LanguageScreen(onBack: () -> Unit, viewModel: ProfileViewModel = viewModel(factory = SosViewModelFactory)) {
+fun LanguageScreen(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val current by viewModel.language.collectAsStateWithLifecycle()
     var selected by rememberSaveable(current) { mutableStateOf(current) }
 

@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.request
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,7 +70,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.sos.studentonstudy.data.local.EstimatedTime
 import com.sos.studentonstudy.data.local.RequestTags
@@ -87,7 +87,6 @@ import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.formatDate
@@ -103,7 +102,7 @@ import com.sos.studentonstudy.ui.rememberAttachmentPicker
 fun RequestFormScreen(
     onDone: () -> Unit,
     onSent: (Long) -> Unit,
-    viewModel: RequestFormViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RequestFormViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by rememberSaveable { mutableStateOf(false) }

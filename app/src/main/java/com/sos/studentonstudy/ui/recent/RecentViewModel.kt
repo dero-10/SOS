@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.recent
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.RequestStatus
@@ -55,13 +57,17 @@ data class RecentUiState(
 )
 
 /** History tab: the user's own requests, their answers and (for Mentors/Teachers) the To Do list, from Room. */
+@HiltViewModel
 class RecentViewModel(
     requests: RequestRepository,
     replies: ReplyRepository,
     helpers: HelperRepository,
-    /** Current time in millis; injectable so tests can pin "now". */
-    private val now: () -> Long = System::currentTimeMillis
+    /** Current time in millis; tests pass their own to pin "now". */
+    private val now: () -> Long
 ) : ViewModel() {
+    @Inject constructor(requests: RequestRepository, replies: ReplyRepository, helpers: HelperRepository) :
+        this(requests, replies, helpers, System::currentTimeMillis)
+
     val uiState: StateFlow<RecentUiState> = combine(
         requests.myRequests,
         replies.myReplies,

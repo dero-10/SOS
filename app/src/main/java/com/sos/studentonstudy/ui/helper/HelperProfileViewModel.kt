@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.helper
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,7 +19,8 @@ data class HelperProfileUiState(
     val loading: Boolean = true
 )
 
-class HelperProfileViewModel(savedStateHandle: SavedStateHandle, repository: HelperRepository) : ViewModel() {
+@HiltViewModel
+class HelperProfileViewModel @Inject constructor(savedStateHandle: SavedStateHandle, repository: HelperRepository) : ViewModel() {
     private val helperId: Long = savedStateHandle.get<Long>(HELPER_ID_ARG) ?: -1L
 
     val uiState: StateFlow<HelperProfileUiState> = combine(

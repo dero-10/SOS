@@ -1,10 +1,12 @@
 package com.sos.studentonstudy.ui.setup
 
+import android.app.Application
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sos.studentonstudy.SosApplication
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.local.expertiseList
 import com.sos.studentonstudy.data.local.interestList
@@ -67,7 +69,8 @@ data class SetupUiState(
  * Drives the setup flow after Sign Up (Figma 05–11). Every step saves its answers through
  * [AuthRepository] before moving on, so leaving the app halfway keeps what was entered.
  */
-class SetupViewModel(private val app: SosApplication, private val auth: AuthRepository) : ViewModel() {
+@HiltViewModel
+class SetupViewModel @Inject constructor(private val app: Application, private val auth: AuthRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(SetupUiState())
     val uiState: StateFlow<SetupUiState> = _uiState.asStateFlow()
 

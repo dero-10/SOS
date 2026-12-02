@@ -1,5 +1,9 @@
 package com.sos.studentonstudy
 
+import com.sos.studentonstudy.data.AppSettings
+import com.sos.studentonstudy.data.repository.AuthRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -15,16 +19,19 @@ import com.sos.studentonstudy.data.ThemeMode
 import com.sos.studentonstudy.ui.SosTheme
 import com.sos.studentonstudy.ui.navigation.SosNavHost
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var settings: AppSettings
+    @Inject lateinit var authRepository: AuthRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val container = (application as SosApplication).container
-        val isLoggedIn = container.authRepository.isLoggedIn
+        val isLoggedIn = authRepository.isLoggedIn
         setContent {
-            val themeMode by container.settings.themeMode.collectAsStateWithLifecycle()
-            val fontSize by container.settings.fontSize.collectAsStateWithLifecycle()
-            val language by container.settings.language.collectAsStateWithLifecycle()
-            val onboardingSeen = container.settings.onboardingSeen.value
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val fontSize by settings.fontSize.collectAsStateWithLifecycle()
+            val language by settings.language.collectAsStateWithLifecycle()
+            val onboardingSeen = settings.onboardingSeen.value
             val dark = when (themeMode) {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true

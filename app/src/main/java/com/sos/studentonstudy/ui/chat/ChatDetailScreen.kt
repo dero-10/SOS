@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.chat
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.ChatMessageEntity
 import com.sos.studentonstudy.ui.AttachmentChip
 import com.sos.studentonstudy.ui.EmptyState
@@ -48,14 +48,13 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.rememberAttachmentPicker
 
 /** Chat detail from Figma: helper header, message bubbles pinned to the bottom, and the message bar. */
 @Composable
 fun ChatDetailScreen(
     onBack: () -> Unit,
-    viewModel: ChatDetailViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ChatDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pickFile = rememberAttachmentPicker { viewModel.onAttachmentChange(it.name) }

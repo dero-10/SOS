@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.recent
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.material.icons.outlined.PersonOutline
 import com.sos.studentonstudy.ui.request.RequestStatusPill
 import com.sos.studentonstudy.ui.formatIdr
@@ -45,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.EmptyState
 import com.sos.studentonstudy.ui.PurpleHeader
 import com.sos.studentonstudy.ui.SosCard
@@ -57,7 +57,6 @@ import com.sos.studentonstudy.ui.SosSuccessBg
 import com.sos.studentonstudy.ui.SosSuccessText
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.Text
 
 private val FloatingText = Color(0xFFC2410C)
@@ -68,7 +67,7 @@ private val ScreenPadding = 20.dp
 @Composable
 fun RecentScreen(
     onOpenRequest: (Long) -> Unit,
-    viewModel: RecentViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RecentViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }

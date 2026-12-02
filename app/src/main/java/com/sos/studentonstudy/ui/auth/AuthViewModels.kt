@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.auth
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.repository.AuthRepository
@@ -37,7 +39,8 @@ data class LoginUiState(
     val loggedIn: Boolean = false
 )
 
-class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
+@HiltViewModel
+class LoginViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
     /** The seeded demo account only exists in offline mode. */
     val showDemoHint: Boolean = !auth.isOnline
 
@@ -90,7 +93,8 @@ data class RegisterUiState(
     val registered: Boolean = false
 )
 
-class RegisterViewModel(private val auth: AuthRepository) : ViewModel() {
+@HiltViewModel
+class RegisterViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 

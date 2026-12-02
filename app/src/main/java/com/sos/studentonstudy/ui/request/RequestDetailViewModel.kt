@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.request
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,7 +66,8 @@ data class RequestDetailUiState(
     val canAccept: Boolean get() = canEdit
 }
 
-class RequestDetailViewModel(
+@HiltViewModel
+class RequestDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val requests: RequestRepository,
     private val replies: ReplyRepository

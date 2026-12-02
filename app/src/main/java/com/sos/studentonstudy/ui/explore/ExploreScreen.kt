@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.explore
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,14 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.RequestTags
 import com.sos.studentonstudy.ui.EmptyState
 import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSearchBar
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.helper.HelperCard
 import com.sos.studentonstudy.ui.request.RequestCard
@@ -57,7 +56,7 @@ fun ExploreScreen(
     onAddRequest: () -> Unit,
     onOpenRequest: (Long) -> Unit,
     onOpenHelper: (Long) -> Unit,
-    viewModel: ExploreViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ExploreViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var sortMenuOpen by rememberSaveable { mutableStateOf(false) }

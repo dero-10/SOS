@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.dashboard
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.HelperEntity
 import com.sos.studentonstudy.data.local.skillList
 import com.sos.studentonstudy.ui.EmptyState
@@ -46,7 +46,6 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStar
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.request.RequestCard
 import java.util.Locale
@@ -59,7 +58,7 @@ fun DashboardScreen(
     onAddRequest: () -> Unit,
     onOpenRequest: (Long) -> Unit,
     onOpenHelper: (Long) -> Unit,
-    viewModel: DashboardViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
