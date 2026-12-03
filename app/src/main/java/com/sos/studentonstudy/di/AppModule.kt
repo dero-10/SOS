@@ -7,6 +7,8 @@ import com.sos.studentonstudy.data.RequestImageFiles
 import com.sos.studentonstudy.data.SessionManager
 import com.sos.studentonstudy.data.local.SosDatabase
 import com.sos.studentonstudy.data.remote.SupabaseProvider
+import com.sos.studentonstudy.data.repository.AnswerRepository
+import com.sos.studentonstudy.data.repository.AnswerRepositoryImpl
 import com.sos.studentonstudy.data.repository.AuthRepository
 import com.sos.studentonstudy.data.repository.AuthRepositoryImpl
 import com.sos.studentonstudy.data.repository.ChatRepository
@@ -76,6 +78,15 @@ object AppModule {
     @Provides @Singleton
     fun provideReplyRepository(database: SosDatabase, session: SessionManager): ReplyRepository =
         ReplyRepository(database.replyDao(), session)
+
+    @Provides @Singleton
+    fun provideAnswerRepository(
+        database: SosDatabase,
+        session: SessionManager,
+        supabase: SupabaseClient?
+    ): AnswerRepository = AnswerRepositoryImpl(
+        database.answerDao(), database.transactionDao(), database.requestDao(), database.userDao(), session, supabase
+    )
 
     @Provides @Singleton
     fun provideChatRepository(database: SosDatabase, session: SessionManager): ChatRepository =

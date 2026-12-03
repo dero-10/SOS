@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /** Columns read for a request, with its author's public profile embedded (see supabase/schema.sql). */
 internal const val REQUEST_COLUMNS =
-    "id,user_id,helper_id,title,details,tags,estimated_time,deadline,budget,attachment_name,image_path,created_at," +
+    "id,user_id,helper_id,title,details,tags,estimated_time,deadline,budget,attachment_name,image_path,status,created_at," +
         "author:profiles!requests_user_id_fkey(id,name,email,major,university,linkedin_url)"
 
 internal const val REQUEST_IMAGES_BUCKET = "request-images"
@@ -31,6 +31,8 @@ data class RequestDto(
     @SerialName("attachment_name") val attachmentName: String? = null,
     /** Object path inside the [REQUEST_IMAGES_BUCKET] bucket, e.g. "<user uuid>/<file>.jpg". */
     @SerialName("image_path") val imagePath: String? = null,
+    /** "open" until an answer is accepted, then "done". */
+    val status: String = "open",
     @SerialName("created_at") val createdAt: Instant,
     val author: ProfileDto? = null
 )

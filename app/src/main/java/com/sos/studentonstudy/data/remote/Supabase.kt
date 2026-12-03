@@ -50,3 +50,7 @@ data class ProfileUpdateDto(
     val university: String,
     @SerialName("linkedin_url") val linkedinUrl: String
 )
+
+/** Just the balance of a profile, read after the server changed it (escrow, accepted answer). */
+@Serializable
+data class BalanceDto(val id: String, val balance: Long)

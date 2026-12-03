@@ -9,6 +9,7 @@ import com.sos.studentonstudy.data.local.RequestWithMeta
 import com.sos.studentonstudy.data.local.UserDao
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.local.tagList
+import com.sos.studentonstudy.data.remote.BalanceDto
 import com.sos.studentonstudy.data.remote.ProfileDto
 import com.sos.studentonstudy.data.remote.REQUEST_COLUMNS
 import com.sos.studentonstudy.data.remote.REQUEST_IMAGES_BUCKET
@@ -154,6 +155,8 @@ class RequestRepositoryImpl(
             cache(client, saved)
             // The uploaded copy now lives on the server; the local file is no longer needed.
             if (request.imagePath != null && request.imagePath != original?.imagePath) imageFiles.delete(request.imagePath)
+            // The server holds the budget in escrow, so the balance changed.
+            refreshBalance(client, uid, userId)
         }.onFailure { Log.w(TAG, "Saving request failed", it) }.isSuccess
     }
 
@@ -165,6 +168,10 @@ class RequestRepositoryImpl(
             val deleted = runCatching {
                 client.from(REQUESTS).delete { filter { eq("id", remoteId) } }
                 request.imagePath?.let(::objectPath)?.let { deleteObject(client, it) }
+                // An open request's budget is refunded by the server.
+                val uid = client.auth.currentUserOrNull()?.id
+                val userId = session.userId.value
+                if (uid != null && userId != null) refreshBalance(client, uid, userId)
             }.onFailure { Log.w(TAG, "Deleting request failed", it) }.isSuccess
             if (!deleted) return false
         }
@@ -207,7 +214,8 @@ class RequestRepositoryImpl(
             attachmentName = dto.attachmentName,
             imagePath = dto.imagePath?.let { client.storage.from(REQUEST_IMAGES_BUCKET).publicUrl(it) },
             createdAt = dto.createdAt.toEpochMilliseconds(),
-            remoteId = dto.id
+            remoteId = dto.id,
+            status = dto.status
         )
         if (existing == null) requestDao.insert(entity) else requestDao.update(entity)
     }
@@ -229,6 +237,15 @@ class RequestRepositoryImpl(
             existing.id, profile.id, profile.name, email, profile.major, profile.university, profile.linkedinUrl
         )
         return existing.id
+    }
+
+    /** Copies the server balance into the cached user row; errors are only logged (the next sync fixes it). */
+    private suspend fun refreshBalance(client: SupabaseClient, uid: String, userId: Long) {
+        runCatching {
+            client.from(PROFILES).select(Columns.list("id", "balance")) { filter { eq("id", uid) } }
+                .decodeSingle<BalanceDto>()
+        }.onSuccess { userDao.setBalance(userId, it.balance) }
+            .onFailure { Log.w(TAG, "Balance refresh failed", it) }
     }
 
     private suspend fun uploadImage(client: SupabaseClient, uid: String, localPath: String): String {
@@ -254,6 +271,7 @@ class RequestRepositoryImpl(
     private companion object {
         const val TAG = "RequestRepository"
         const val REQUESTS = "requests"
+        const val PROFILES = "profiles"
         const val FEED_LIMIT = 100L
     }
 }

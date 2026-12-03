@@ -5,7 +5,9 @@ import androidx.room.Delete
 import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -81,6 +83,10 @@ interface RequestDao {
             "AND (:online = 0 OR r.remoteId IS NOT NULL OR r.helperId IS NOT NULL) ORDER BY r.createdAt DESC"
     )
     fun observeOwnWithMeta(userId: Long, online: Boolean): Flow<List<RequestWithMeta>>
+
+    /** Marks a cached online request open/done after the server changed it (an answer was accepted). */
+    @Query("UPDATE requests SET status = :status WHERE remoteId = :remoteId")
+    suspend fun setStatusByRemoteId(remoteId: Long, status: String)
 
     @Query("SELECT * FROM requests WHERE remoteId = :remoteId LIMIT 1")
     suspend fun findByRemoteId(remoteId: Long): RequestEntity?
@@ -183,4 +189,69 @@ interface ChatDao {
 
     @Query("SELECT * FROM chat_messages WHERE userId = :userId AND helperId = :helperId ORDER BY createdAt ASC, id ASC")
     fun observeMessages(userId: Long, helperId: Long): Flow<List<ChatMessageEntity>>
+}
+
+/** How many answers one of the user's requests has, and whether one was accepted (History → My Requests). */
+data class AnswerCount(val requestRemoteId: Long, val count: Int, val accepted: Boolean)
+
+@Dao
+interface AnswerDao {
+    @Upsert
+    suspend fun upsert(answers: List<AnswerEntity>)
+
+    @Query("SELECT * FROM answers WHERE id = :id")
+    fun observe(id: Long): Flow<AnswerEntity?>
+
+    @Query("SELECT * FROM answers WHERE id = :id")
+    suspend fun get(id: Long): AnswerEntity?
+
+    @Query("SELECT * FROM answers WHERE requestRemoteId = :requestRemoteId ORDER BY createdAt ASC")
+    fun observeForRequest(requestRemoteId: Long): Flow<List<AnswerEntity>>
+
+    @Query("SELECT * FROM answers WHERE helperRemoteId = :helperRemoteId ORDER BY updatedAt DESC")
+    fun observeByHelper(helperRemoteId: String): Flow<List<AnswerEntity>>
+
+    @Query(
+        "SELECT requestRemoteId, COUNT(*) AS count, MAX(status = 'accepted') AS accepted FROM answers " +
+            "WHERE requesterRemoteId = :requesterRemoteId GROUP BY requestRemoteId"
+    )
+    fun observeCountsForRequester(requesterRemoteId: String): Flow<List<AnswerCount>>
+
+    @Query("DELETE FROM answers WHERE requestRemoteId = :requestRemoteId")
+    suspend fun deleteForRequest(requestRemoteId: Long)
+
+    @Query("DELETE FROM answers WHERE helperRemoteId = :helperRemoteId OR requesterRemoteId = :helperRemoteId")
+    suspend fun deleteInvolving(helperRemoteId: String)
+
+    /** Replaces the cached answers of one request with the server's copy. */
+    @Transaction
+    suspend fun replaceForRequest(requestRemoteId: Long, answers: List<AnswerEntity>) {
+        deleteForRequest(requestRemoteId)
+        upsert(answers)
+    }
+
+    /** Replaces every cached answer the user wrote or received with the server's copy. */
+    @Transaction
+    suspend fun replaceInvolving(userRemoteId: String, answers: List<AnswerEntity>) {
+        deleteInvolving(userRemoteId)
+        upsert(answers)
+    }
+}
+
+@Dao
+interface TransactionDao {
+    @Query("SELECT * FROM transactions WHERE userRemoteId = :userRemoteId ORDER BY createdAt DESC, id DESC")
+    fun observe(userRemoteId: String): Flow<List<TransactionEntity>>
+
+    @Upsert
+    suspend fun upsert(transactions: List<TransactionEntity>)
+
+    @Query("DELETE FROM transactions WHERE userRemoteId = :userRemoteId")
+    suspend fun deleteFor(userRemoteId: String)
+
+    @Transaction
+    suspend fun replaceFor(userRemoteId: String, transactions: List<TransactionEntity>) {
+        deleteFor(userRemoteId)
+        upsert(transactions)
+    }
 }

@@ -27,4 +27,27 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
-internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5)
+/** v6: answers + transactions caches for the online answer flow, and requests.status. SQL copied from schemas/6.json. */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE requests ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `answers` (`id` INTEGER NOT NULL, `requestRemoteId` INTEGER NOT NULL, " +
+                "`requestTitle` TEXT NOT NULL, `requestBudget` INTEGER NOT NULL, `requestStatus` TEXT NOT NULL, " +
+                "`requesterRemoteId` TEXT NOT NULL, `requesterName` TEXT NOT NULL, `helperRemoteId` TEXT NOT NULL, " +
+                "`helperName` TEXT NOT NULL, `content` TEXT NOT NULL, `attachmentName` TEXT, `status` TEXT NOT NULL, " +
+                "`revisionNote` TEXT, `rating` INTEGER, `reviewNote` TEXT, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_answers_requestRemoteId` ON `answers` (`requestRemoteId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_answers_helperRemoteId` ON `answers` (`helperRemoteId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `transactions` (`id` INTEGER NOT NULL, `userRemoteId` TEXT NOT NULL, " +
+                "`amount` INTEGER NOT NULL, `kind` TEXT NOT NULL, `description` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_userRemoteId` ON `transactions` (`userRemoteId`)")
+    }
+}
+
+internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6)
