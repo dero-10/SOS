@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.request
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,6 +38,8 @@ data class RequestFormUiState(
     val deadline: Long? = null,
     val deadlineOption: DeadlineOption? = null,
     val budget: Long = RequestFormViewModel.DEFAULT_BUDGET,
+    /** How many answers the request accepts ("Response" stepper in the Figma create form). */
+    val maxResponses: Int = RequestEntity.DEFAULT_MAX_RESPONSES,
     val tags: Set<String> = emptySet(),
     val titleError: String? = null,
     val detailsError: String? = null,
@@ -53,7 +57,8 @@ data class RequestFormUiState(
     val sentToHelperId: Long? = null
 )
 
-class RequestFormViewModel(
+@HiltViewModel
+class RequestFormViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RequestRepository,
     private val auth: AuthRepository,
@@ -87,6 +92,7 @@ class RequestFormViewModel(
                         deadlineOption = DeadlineOption.entries.firstOrNull { o -> o.days != null && daysFromToday(o.days) == request.deadline }
                             ?: DeadlineOption.Custom,
                         budget = request.budget,
+                        maxResponses = request.maxResponses,
                         tags = request.tagList().toSet(),
                         loading = false
                     )
@@ -115,6 +121,17 @@ class RequestFormViewModel(
         it.copy(budget = next.coerceAtLeast(BUDGET_STEP), budgetError = null)
     }
 
+    /** Budget typed into the field: digits only, so "" means no budget yet. */
+    fun onBudgetInput(text: String) = _uiState.update {
+        val digits = text.filter(Char::isDigit).take(BUDGET_MAX_DIGITS)
+        it.copy(budget = digits.toLongOrNull() ?: 0L, budgetError = null)
+    }
+
+    fun changeResponses(up: Boolean) = _uiState.update {
+        val next = if (up) it.maxResponses + 1 else it.maxResponses - 1
+        it.copy(maxResponses = next.coerceIn(MIN_RESPONSES, MAX_RESPONSES))
+    }
+
     fun toggleTag(tag: String) = _uiState.update {
         it.copy(tags = if (tag in it.tags) it.tags - tag else it.tags + tag, tagsError = null)
     }
@@ -140,7 +157,11 @@ class RequestFormViewModel(
             }
             val deadlineError = if (state.deadline == null) "Choose a deadline" else null
             val tagsError = if (helperId == null && state.tags.isEmpty()) "Pick at least one tag" else null
-            val budgetError = if (state.budget > balance) "Budget is higher than your balance (${formatIdr(balance)})" else null
+            val budgetError = when {
+                state.budget <= 0 -> "Enter a budget"
+                state.budget > balance -> "Budget is higher than your balance (${formatIdr(balance)})"
+                else -> null
+            }
             if (listOf(titleError, detailsError, deadlineError, tagsError, budgetError).any { it != null }) {
                 _uiState.update {
                     it.copy(titleError = titleError, detailsError = detailsError, deadlineError = deadlineError, tagsError = tagsError, budgetError = budgetError)
@@ -157,6 +178,7 @@ class RequestFormViewModel(
                 estimatedTime = state.estimatedTime,
                 deadline = state.deadline!!,
                 budget = state.budget,
+                maxResponses = state.maxResponses,
                 // Keep the Figma tag order rather than the order the user tapped them.
                 tags = RequestTags.all.filter { it in state.tags }.joinToString(",")
             )
@@ -193,6 +215,9 @@ class RequestFormViewModel(
         const val NO_HELPER = -1L
         const val DEFAULT_BUDGET = 50_000L
         private const val BUDGET_STEP = 5_000L
+        private const val BUDGET_MAX_DIGITS = 9
+        const val MIN_RESPONSES = 1
+        const val MAX_RESPONSES = 50
         private const val TITLE_MAX = 60
         private val WHITESPACE = Regex("\\s+")
         private const val DETAILS_MAX = 500

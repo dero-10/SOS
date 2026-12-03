@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.explore
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.HelperEntity
@@ -40,7 +42,8 @@ private data class ExploreFilters(
     val helperSort: HelperSort
 )
 
-class ExploreViewModel(requestRepository: RequestRepository, helperRepository: HelperRepository) : ViewModel() {
+@HiltViewModel
+class ExploreViewModel @Inject constructor(requestRepository: RequestRepository, helperRepository: HelperRepository) : ViewModel() {
     init {
         // Online: fetch the latest feed each time Explore opens (no-op offline).
         viewModelScope.launch { requestRepository.refresh() }

@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.request
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,9 @@ import androidx.compose.material3.IconButton
 import com.sos.studentonstudy.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.EstimatedTime
 import com.sos.studentonstudy.data.local.ReplyWithAuthor
 import com.sos.studentonstudy.data.local.RequestWithMeta
@@ -63,11 +66,12 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.VerifiedBadge
 import com.sos.studentonstudy.ui.formatDate
 import com.sos.studentonstudy.ui.formatIdr
+import com.sos.studentonstudy.ui.LocalAppLanguage
+import com.sos.studentonstudy.ui.translate
 import com.sos.studentonstudy.ui.helper.RatingLine
 import com.sos.studentonstudy.ui.rememberAttachmentPicker
 
@@ -79,55 +83,76 @@ import com.sos.studentonstudy.ui.rememberAttachmentPicker
 fun RequestDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
-    viewModel: RequestDetailViewModel = viewModel(factory = SosViewModelFactory)
+    onChat: (Long) -> Unit,
+    viewModel: RequestDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val item = state.item
     val pickFile = rememberAttachmentPicker { viewModel.onAttachmentChange(it.name) }
+    val language = LocalAppLanguage.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.flow.message) {
+        state.flow.message?.let {
+            snackbarHostState.showSnackbar(translate(it, language))
+            viewModel.messageShown()
+        }
+    }
+    AnswerFlowDialogs(state, viewModel)
 
     // The request was deleted (from the edit form), so there is nothing left to show.
     LaunchedEffect(state.loading, item == null) { if (!state.loading && item == null) onBack() }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        if (state.isOwn && item != null) {
-            OwnRequestHeader(onBack = onBack, onEdit = if (item.request.helperId == null) ({ onEdit(item.request.id) }) else null)
-        } else {
-            BackTopBar(title = "", onBack = onBack)
-        }
-        if (item == null) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (state.loading) CircularProgressIndicator(color = SosPurple)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
+            if (state.isOwn && item != null) {
+                OwnRequestHeader(onBack = onBack, onEdit = if (state.canEdit) ({ onEdit(item.request.id) }) else null)
+            } else {
+                BackTopBar(title = "", onBack = onBack)
             }
-            return@Column
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item { RequestDetailCard(item, showAuthor = !state.isOwn) }
-            item { Text("Replies (${state.replies.size})", color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
-            if (state.replies.isEmpty()) {
-                item { Text("No replies yet.", color = SosText.copy(alpha = .6f), fontSize = 14.sp) }
-            }
-            items(state.replies, key = { it.id }) { ReplyCard(it) }
-        }
-        if (!state.isOwn) {
-            Column(modifier = Modifier.fillMaxWidth().background(SosBackground)) {
-                state.replyAttachment?.let {
-                    AttachmentChip(it, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), onRemove = { viewModel.onAttachmentChange(null) })
+            if (item == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (state.loading) CircularProgressIndicator(color = SosPurple)
                 }
-                MessageField(
-                    value = state.replyText,
-                    onValueChange = viewModel::onReplyChange,
-                    placeholder = "Post a reply…",
-                    onAttach = pickFile,
-                    onSend = viewModel::postReply,
-                    showSend = state.canSend,
-                    leading = { Box(Modifier.size(32.dp).background(SosAvatarGray, CircleShape)) }
-                )
+                return@Column
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item { RequestDetailCard(item, showAuthor = !state.isOwn) }
+                item { AnswerFlowSection(state, viewModel) }
+                item { Text("Replies (${state.replies.size})", color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+                if (state.replies.isEmpty()) {
+                    item { Text("No replies yet.", color = SosText.copy(alpha = .6f), fontSize = 14.sp) }
+                }
+                items(state.replies, key = { it.id }) { reply ->
+                    val helperId = reply.helperId
+                    ReplyCard(
+                        reply,
+                        onChat = helperId?.let { { onChat(it) } },
+                        onAccept = if (helperId != null && state.canAccept) ({ viewModel.askAccept(reply) }) else null
+                    )
+                }
+            }
+            if (state.canReply) {
+                Column(modifier = Modifier.fillMaxWidth().background(SosBackground)) {
+                    state.replyAttachment?.let {
+                        AttachmentChip(it, modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), onRemove = { viewModel.onAttachmentChange(null) })
+                    }
+                    MessageField(
+                        value = state.replyText,
+                        onValueChange = viewModel::onReplyChange,
+                        placeholder = "Post a reply…",
+                        onAttach = pickFile,
+                        onSend = viewModel::postReply,
+                        showSend = state.canSend,
+                        leading = { Box(Modifier.size(32.dp).background(SosAvatarGray, CircleShape)) }
+                    )
+                }
             }
         }
+        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -198,7 +223,7 @@ private fun RequestDetailCard(item: RequestWithMeta, showAuthor: Boolean) {
 }
 
 @Composable
-private fun ReplyCard(reply: ReplyWithAuthor) {
+private fun ReplyCard(reply: ReplyWithAuthor, onChat: (() -> Unit)?, onAccept: (() -> Unit)?) {
     SosCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +257,7 @@ private fun ReplyCard(reply: ReplyWithAuthor) {
                     Text(it, color = SosText, fontSize = 14.sp)
                 }
             }
+            ReplyActions(onChat = onChat, onAccept = onAccept)
         }
     }
 }

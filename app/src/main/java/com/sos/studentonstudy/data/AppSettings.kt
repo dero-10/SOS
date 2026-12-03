@@ -15,25 +15,67 @@ enum class AppLanguage(val code: String, val label: String) {
     }
 }
 
-/** Display preferences (dark mode, language) exposed as flows. */
+/** Profile → Display Setting → Theme Mode. */
+enum class ThemeMode(val label: String, val description: String) {
+    Light("Light", "Bright and clean interface"),
+    Dark("Dark", "Easy on the eyes at night"),
+    System("System", "Follows device settings");
+
+    companion object {
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: Light
+    }
+}
+
+/** Profile → Display Setting → Font Size; [scale] multiplies every text size in the app. */
+enum class FontSize(val label: String, val scale: Float) {
+    Small("Small", 0.9f),
+    Medium("Medium", 1f),
+    Large("Large", 1.15f);
+
+    companion object {
+        fun fromName(name: String?) = entries.firstOrNull { it.name == name } ?: Medium
+    }
+}
+
+/** Display preferences and first-run flags, exposed as flows; tests can supply an in-memory version. */
 interface AppSettings {
-    val darkMode: StateFlow<Boolean>
+    val themeMode: StateFlow<ThemeMode>
+    val fontSize: StateFlow<FontSize>
     val language: StateFlow<AppLanguage>
-    fun setDarkMode(enabled: Boolean)
+    /** True once the user has passed the onboarding page (Get Started, Skip or Log in). */
+    val onboardingSeen: StateFlow<Boolean>
+    fun setThemeMode(mode: ThemeMode)
+    fun setFontSize(size: FontSize)
     fun setLanguage(language: AppLanguage)
+    fun markOnboardingSeen()
 }
 
 /** [AppSettings] kept in SharedPreferences. */
 class AppSettingsImpl(context: Context) : AppSettings {
     private val prefs = context.getSharedPreferences("sos_settings", Context.MODE_PRIVATE)
-    private val _darkMode = MutableStateFlow(prefs.getBoolean(KEY_DARK, false))
-    private val _language = MutableStateFlow(AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null)))
-    override val darkMode: StateFlow<Boolean> = _darkMode.asStateFlow()
-    override val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
-    override fun setDarkMode(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_DARK, enabled).apply()
-        _darkMode.value = enabled
+    private val _themeMode = MutableStateFlow(
+        // Older installs stored a dark-mode boolean; carry it over.
+        prefs.getString(KEY_THEME, null)?.let(ThemeMode::fromName)
+            ?: if (prefs.getBoolean(KEY_DARK_LEGACY, false)) ThemeMode.Dark else ThemeMode.Light
+    )
+    private val _fontSize = MutableStateFlow(FontSize.fromName(prefs.getString(KEY_FONT, null)))
+    private val _language = MutableStateFlow(AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null)))
+    private val _onboardingSeen = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING, false))
+
+    override val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    override val fontSize: StateFlow<FontSize> = _fontSize.asStateFlow()
+    override val language: StateFlow<AppLanguage> = _language.asStateFlow()
+    override val onboardingSeen: StateFlow<Boolean> = _onboardingSeen.asStateFlow()
+
+    override fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME, mode.name).apply()
+        _themeMode.value = mode
+    }
+
+    override fun setFontSize(size: FontSize) {
+        prefs.edit().putString(KEY_FONT, size.name).apply()
+        _fontSize.value = size
     }
 
     override fun setLanguage(language: AppLanguage) {
@@ -41,8 +83,16 @@ class AppSettingsImpl(context: Context) : AppSettings {
         _language.value = language
     }
 
+    override fun markOnboardingSeen() {
+        prefs.edit().putBoolean(KEY_ONBOARDING, true).apply()
+        _onboardingSeen.value = true
+    }
+
     private companion object {
-        const val KEY_DARK = "dark_mode"
+        const val KEY_DARK_LEGACY = "dark_mode"
+        const val KEY_THEME = "theme_mode"
+        const val KEY_FONT = "font_size"
         const val KEY_LANGUAGE = "language"
+        const val KEY_ONBOARDING = "onboarding_seen"
     }
 }

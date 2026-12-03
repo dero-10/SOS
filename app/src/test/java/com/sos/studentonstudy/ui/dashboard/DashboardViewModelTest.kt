@@ -3,10 +3,11 @@ package com.sos.studentonstudy.ui.dashboard
 import app.cash.turbine.test
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.testutil.FakeAuthRepository
+import com.sos.studentonstudy.testutil.FakeHelperRepository
 import com.sos.studentonstudy.testutil.FakeRequestRepository
 import com.sos.studentonstudy.testutil.MainDispatcherRule
+import com.sos.studentonstudy.testutil.helper
 import com.sos.studentonstudy.testutil.request
-import com.sos.studentonstudy.ui.daysFromToday
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,48 +18,44 @@ import org.junit.Test
 class DashboardViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
 
-    @Test fun `no own requests shows zero counts`() = runTest {
+    @Test fun `empty data shows empty rows and refreshes once`() = runTest {
         val repo = FakeRequestRepository()
-        val auth = FakeAuthRepository()
-        DashboardViewModel(auth, repo).uiState.test {
+        DashboardViewModel(FakeAuthRepository(), repo, FakeHelperRepository()).uiState.test {
             val state = expectMostRecentItem()
-            assertEquals(0, state.total)
-            assertEquals(0, state.urgent)
-            assertEquals(0, state.dueThisWeek)
-            assertTrue(state.recent.isEmpty())
+            assertTrue(state.topHelpers.isEmpty())
+            assertTrue(state.topRequests.isEmpty())
             assertFalse(state.loading)
             assertEquals(1, repo.refreshCalls)
         }
     }
 
-    @Test fun `dashboard counts urgent and week deadlines and shows user`() = runTest {
+    @Test fun `top helpers sorted by rating then helps, top requests by replies`() = runTest {
         val auth = FakeAuthRepository()
         auth.user.value = UserEntity(name = "Michael", email = "michael@example.com", passwordHash = "", balance = 75_000)
-        val repo = FakeRequestRepository(initialOwn = listOf(
-            request(1, "Today", deadline = daysFromToday(0)),
-            request(2, "Tomorrow", deadline = daysFromToday(1)),
-            request(3, "Later this week", deadline = daysFromToday(7)),
-            request(4, "Next week", deadline = daysFromToday(8))
+        val helpers = FakeHelperRepository(listOf(
+            helper(1, "Low").copy(rating = 3.0),
+            helper(2, "Top").copy(rating = 5.0, helps = 2),
+            helper(3, "TopMoreHelps").copy(rating = 5.0, helps = 9)
         ))
-        DashboardViewModel(auth, repo).uiState.test {
+        val repo = FakeRequestRepository(initialFeed = listOf(
+            request(1, "Quiet").copy(replyCount = 0),
+            request(2, "Busy").copy(replyCount = 5),
+            request(3, "Some").copy(replyCount = 2)
+        ))
+        DashboardViewModel(auth, repo, helpers).uiState.test {
             val state = expectMostRecentItem()
             assertEquals("Michael", state.name)
-            assertEquals(75_000L, state.balance)
-            assertEquals(4, state.total)
-            assertEquals(2, state.urgent)
-            assertEquals(3, state.dueThisWeek)
-            assertEquals(listOf("Next week", "Later this week", "Tomorrow"), state.recent.map { it.request.title })
+            assertEquals(listOf("TopMoreHelps", "Top", "Low"), state.topHelpers.map { it.name })
+            assertEquals(listOf("Busy", "Some", "Quiet"), state.topRequests.map { it.request.title })
         }
     }
 
-    @Test fun `dashboard reacts when own requests change`() = runTest {
+    @Test fun `dashboard reacts when the feed changes`() = runTest {
         val repo = FakeRequestRepository()
-        DashboardViewModel(FakeAuthRepository(), repo).uiState.test {
-            assertEquals(0, expectMostRecentItem().total)
-            repo.ownItems.value = listOf(request(1, "Urgent", deadline = daysFromToday(1)))
-            val state = expectMostRecentItem()
-            assertEquals(1, state.total)
-            assertEquals(1, state.urgent)
+        DashboardViewModel(FakeAuthRepository(), repo, FakeHelperRepository()).uiState.test {
+            assertTrue(expectMostRecentItem().topRequests.isEmpty())
+            repo.feedItems.value = listOf(request(1, "New"))
+            assertEquals(listOf("New"), expectMostRecentItem().topRequests.map { it.request.title })
         }
     }
 }

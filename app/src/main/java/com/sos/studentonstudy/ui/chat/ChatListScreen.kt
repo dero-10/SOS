@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.chat
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.ChatPreview
 import com.sos.studentonstudy.ui.EmptyState
 import com.sos.studentonstudy.ui.PersonAvatar
@@ -34,14 +34,13 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSearchBar
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.formatTimeAgo
 
 /** Chat tab: search plus one row per conversation, newest first. */
 @Composable
 fun ChatListScreen(
     onOpenChat: (Long) -> Unit,
-    viewModel: ChatListViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ChatListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

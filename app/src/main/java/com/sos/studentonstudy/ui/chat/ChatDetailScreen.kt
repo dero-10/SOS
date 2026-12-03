@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.chat
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.ChatMessageEntity
 import com.sos.studentonstudy.ui.AttachmentChip
 import com.sos.studentonstudy.ui.EmptyState
@@ -48,14 +48,13 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
 import com.sos.studentonstudy.ui.rememberAttachmentPicker
 
 /** Chat detail from Figma: helper header, message bubbles pinned to the bottom, and the message bar. */
 @Composable
 fun ChatDetailScreen(
     onBack: () -> Unit,
-    viewModel: ChatDetailViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ChatDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pickFile = rememberAttachmentPicker { viewModel.onAttachmentChange(it.name) }
@@ -124,12 +123,13 @@ private fun MessageBubble(message: ChatMessageEntity) {
             }
         }
         if (message.isRequest) {
+            // A Mentor/Teacher sees the student's request bubble on the left.
             Text(
-                "Request has been sent.",
+                if (message.fromMe) "Request has been sent." else "Sent you a request.",
                 color = SosMuted,
                 fontSize = 12.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.padding(top = 6.dp, end = 4.dp)
+                textAlign = if (message.fromMe) TextAlign.End else TextAlign.Start,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
             )
         }
     }
