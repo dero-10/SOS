@@ -1,6 +1,8 @@
 package com.sos.studentonstudy.ui.recent
 
 import androidx.lifecycle.ViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.repository.HelperRepository
 import com.sos.studentonstudy.data.repository.ReplyRepository
@@ -32,13 +34,18 @@ data class RecentUiState(
     val loading: Boolean = true
 )
 
+@HiltViewModel
 class RecentViewModel(
     requests: RequestRepository,
     replies: ReplyRepository,
     helpers: HelperRepository,
     /** Current time in millis; injectable so tests can pin "today". */
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long
 ) : ViewModel() {
+    /** Used by Hilt: the real clock. Tests call the primary constructor with a fixed `now`. */
+    @Inject constructor(requests: RequestRepository, replies: ReplyRepository, helpers: HelperRepository) :
+        this(requests, replies, helpers, System::currentTimeMillis)
+
     val uiState: StateFlow<RecentUiState> = combine(requests.myRequests, replies.myReplies, helpers.helpers) { mine, myReplies, helperList ->
         val helperNames = helperList.associate { it.id to it.name }
         val items = mine.map { item ->

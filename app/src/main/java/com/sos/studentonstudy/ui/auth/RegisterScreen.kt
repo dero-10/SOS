@@ -18,18 +18,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.SosButton
 import com.sos.studentonstudy.ui.SosError
 import com.sos.studentonstudy.ui.Text
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
 fun RegisterScreen(
     onRegistered: () -> Unit,
     onLogin: () -> Unit,
-    viewModel: RegisterViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RegisterViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.registered) { if (state.registered) onRegistered() }

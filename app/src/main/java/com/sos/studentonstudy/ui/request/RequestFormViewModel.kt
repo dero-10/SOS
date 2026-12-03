@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.request
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -53,7 +55,8 @@ data class RequestFormUiState(
     val sentToHelperId: Long? = null
 )
 
-class RequestFormViewModel(
+@HiltViewModel
+class RequestFormViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RequestRepository,
     private val auth: AuthRepository,

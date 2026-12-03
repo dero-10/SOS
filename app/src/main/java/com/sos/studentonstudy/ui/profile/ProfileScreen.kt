@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.ui.BackTopBar
 import com.sos.studentonstudy.ui.ConfirmDialog
@@ -69,13 +68,13 @@ import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.formatIdr
 
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
-    viewModel: ProfileViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val darkMode by viewModel.darkMode.collectAsStateWithLifecycle()

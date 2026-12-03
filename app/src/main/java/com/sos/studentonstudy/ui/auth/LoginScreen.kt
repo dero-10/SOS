@@ -41,7 +41,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.SosButton
 import com.sos.studentonstudy.ui.SosError
 import com.sos.studentonstudy.ui.SosLogo
@@ -49,13 +48,13 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
 fun LoginScreen(
     onLoggedIn: () -> Unit,
     onRegister: () -> Unit,
-    viewModel: LoginViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: LoginViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.loggedIn) { if (state.loggedIn) onLoggedIn() }

@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.dashboard
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.RequestWithMeta
@@ -23,7 +25,8 @@ data class DashboardUiState(
     val loading: Boolean = true
 )
 
-class DashboardViewModel(auth: AuthRepository, requests: RequestRepository) : ViewModel() {
+@HiltViewModel
+class DashboardViewModel @Inject constructor(auth: AuthRepository, requests: RequestRepository) : ViewModel() {
     init {
         viewModelScope.launch { requests.refresh() }
     }

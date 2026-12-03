@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.profile
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.AppLanguage
@@ -52,7 +54,8 @@ private data class LocalState(
     val settingDialog: SettingDialog? = null
 )
 
-class ProfileViewModel(private val auth: AuthRepository, private val settings: AppSettings) : ViewModel() {
+@HiltViewModel
+class ProfileViewModel @Inject constructor(private val auth: AuthRepository, private val settings: AppSettings) : ViewModel() {
     val darkMode: StateFlow<Boolean> = settings.darkMode
     val language: StateFlow<AppLanguage> = settings.language
     fun setDarkMode(enabled: Boolean) = settings.setDarkMode(enabled)

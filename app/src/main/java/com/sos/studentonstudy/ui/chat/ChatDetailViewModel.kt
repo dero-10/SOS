@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.chat
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,7 +28,8 @@ data class ChatDetailUiState(
     val loading: Boolean = true
 )
 
-class ChatDetailViewModel(
+@HiltViewModel
+class ChatDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val chat: ChatRepository,
     helpers: HelperRepository

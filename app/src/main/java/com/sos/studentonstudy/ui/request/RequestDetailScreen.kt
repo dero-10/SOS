@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.EstimatedTime
 import com.sos.studentonstudy.data.local.ReplyWithAuthor
 import com.sos.studentonstudy.data.local.RequestWithMeta
@@ -63,7 +62,7 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.VerifiedBadge
 import com.sos.studentonstudy.ui.formatDate
@@ -79,7 +78,7 @@ import com.sos.studentonstudy.ui.rememberAttachmentPicker
 fun RequestDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
-    viewModel: RequestDetailViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RequestDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val item = state.item
