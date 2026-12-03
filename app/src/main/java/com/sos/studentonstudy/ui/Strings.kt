@@ -231,5 +231,7 @@ private val INDONESIAN = mapOf(
     "Top-ups, withdrawals and payments will show up here." to "Isi saldo, penarikan, dan pembayaran akan muncul di sini.",
     "Request posted" to "Request diposting", "Request refund" to "Pengembalian request",
     "Paid for an answer" to "Bayar jawaban", "Answer reward" to "Hadiah jawaban", "Transaction" to "Transaksi",
-    "Requester" to "Peminta"
+    "Requester" to "Peminta",
+    "Reputation" to "Reputasi", "Questions Answered" to "Pertanyaan Dijawab", "Rating" to "Nilai",
+    "Total Earnings" to "Total Pendapatan", "Success Rate" to "Tingkat Keberhasilan"
 )

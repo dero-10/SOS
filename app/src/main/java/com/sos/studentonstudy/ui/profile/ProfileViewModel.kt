@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.AppLanguage
 import com.sos.studentonstudy.data.AppSettings
 import com.sos.studentonstudy.data.local.UserEntity
+import com.sos.studentonstudy.data.repository.AnswerRepository
 import com.sos.studentonstudy.data.repository.AuthRepository
 import com.sos.studentonstudy.ui.formatIdr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,13 +57,29 @@ private data class LocalState(
 )
 
 @HiltViewModel
-class ProfileViewModel @Inject constructor(private val auth: AuthRepository, private val settings: AppSettings) : ViewModel() {
+class ProfileViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val settings: AppSettings,
+    private val answers: AnswerRepository
+) : ViewModel() {
     val darkMode: StateFlow<Boolean> = settings.darkMode
     val language: StateFlow<AppLanguage> = settings.language
     fun setDarkMode(enabled: Boolean) = settings.setDarkMode(enabled)
     fun setLanguage(value: AppLanguage) = settings.setLanguage(value)
 
     private val local = MutableStateFlow(LocalState())
+
+    /** False in offline mode: answers only exist online, so the Reputation section is hidden. */
+    val showReputation: Boolean = answers.isOnline
+
+    /** Reputation from the answers the user wrote (Figma user flow → Profile → Reputation). */
+    val reputation: StateFlow<Reputation> = answers.myAnswers.map(::reputationOf)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Reputation())
+
+    init {
+        // Pull the latest answers so the numbers are current; on failure the cached ones stay.
+        if (answers.isOnline) viewModelScope.launch { answers.refreshMine() }
+    }
 
     val uiState: StateFlow<ProfileUiState> = combine(auth.currentUser, local) { user, local ->
         ProfileUiState(user, local.form, local.message, local.confirmLogout, local.balanceDialog, local.settingDialog)

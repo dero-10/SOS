@@ -69,6 +69,7 @@ import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
+import com.sos.studentonstudy.ui.StatBox
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.formatIdr
 
@@ -82,6 +83,7 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val darkMode by viewModel.darkMode.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
+    val reputation by viewModel.reputation.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -104,6 +106,7 @@ fun ProfileScreen(
                 onBalanceAction = viewModel::openBalanceDialog,
                 onOpenBalance = onOpenBalance,
                 onOpenHistory = onOpenHistory,
+                reputation = if (viewModel.showReputation) reputation else null,
                 onSetting = viewModel::openSettingDialog,
                 onLogout = viewModel::requestLogout
             )
@@ -142,6 +145,8 @@ private fun ProfileContent(
     onBalanceAction: (BalanceAction) -> Unit,
     onOpenBalance: () -> Unit,
     onOpenHistory: () -> Unit,
+    /** Null in offline mode, where there are no answers to count. */
+    reputation: Reputation?,
     onSetting: (SettingDialog) -> Unit,
     onLogout: () -> Unit
 ) {
@@ -214,6 +219,10 @@ private fun ProfileContent(
                     }
                 }
             }
+            if (reputation != null) {
+                Spacer(Modifier.height(28.dp))
+                ReputationSection(reputation, Modifier.padding(horizontal = 24.dp))
+            }
             Spacer(Modifier.height(40.dp))
             Column(modifier = Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingRow(Icons.Outlined.History, "History", null, onOpenHistory)
@@ -222,6 +231,22 @@ private fun ProfileContent(
                 SettingRow(Icons.AutoMirrored.Outlined.Logout, "Logout", null, onLogout)
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Reputation from the Figma user flow: four stat tiles in a 2 × 2 grid. */
+@Composable
+private fun ReputationSection(reputation: Reputation, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Reputation", color = SosText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatBox(reputation.questionsAnswered.toString(), "Questions Answered", Modifier.weight(1f))
+            StatBox(reputation.rating?.let { "%.1f".format(it) } ?: "-", "Rating", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatBox(formatIdr(reputation.totalEarnings), "Total Earnings", Modifier.weight(1f))
+            StatBox("${reputation.successRate}%", "Success Rate", Modifier.weight(1f))
         }
     }
 }
