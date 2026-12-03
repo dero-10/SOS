@@ -1,7 +1,7 @@
 # SOS — Student on Study: Progress & Rubric Tracker
 
 > Handoff file for humans and AI assistants. Read this first before changing the project.
-> Last updated: 2026-10-22
+> Last updated: 2026-12-03
 
 ## What the app is
 
@@ -124,6 +124,7 @@ On this machine Gradle fails with `Unable to establish loopback connection` when
 - 2026-10-07 — Committed in 7 commits and pushed to https://github.com/dero-10/SOS (main).
 - 2026-10-22 — Built the rest of the Figma export in 8 commits: data layer + seed, 5-tab bar, Helper tab + profile, request detail + replies, chat list/detail + Chat Helper flow, Recent, Profile polish (LinkedIn, balance dialogs), request images. Checked on the emulator: all tabs, helper profile, Chat Helper → Send → chat bubble, own/other request detail, posting a reply, Buy Credits. Not yet exercised on the emulator: image attachment picking, Withdraw, edit/delete after the detail-screen change, LinkedIn edit field, rotation on the new screens. Not pushed.
 - 2026-10-22 — Added the Inter font (v4.1 static TTFs from the official rsms/inter release) and applied it in the theme; confirmed on the emulator.
+- 2026-11-26 — Online steps 3–4 tested against the live Supabase project (Singapore, free tier): login, request CRUD, image upload to Storage, and a request posted from a phone showing up on the emulator. Login first failed with `permission denied for table profiles`, because new Supabase projects no longer grant table privileges to `authenticated`; fixed with a GRANT block in `schema.sql` (only the privileges each table needs, never `grant all`).
 
 ## Week 12 additions
 
@@ -132,16 +133,16 @@ On this machine Gradle fails with `Unable to establish loopback connection` when
 - **Image cleanup** — `data/RequestImageFiles.kt` deletes a request's picture when the request is deleted or its picture replaced, and sweeps orphaned files at app start.
 - **Migrations** — see Tech stack above.
 
-## Online migration (Supabase) — branch `online-supabase`
+## Online migration (Supabase)
 
 Goal: online-only app. Approach: **remote first, Room as cache** — each repository talks to Supabase and writes the result into Room, so ViewModels and screens keep reading the same Room Flows. Without keys in `local.properties` the app stays offline (see README).
 
 | Step | Status | Where |
 |---|---|---|
 | 1. SDK + config: supabase-kt 3.1.4 (Auth, Postgrest), Ktor OkHttp, INTERNET permission, keys → BuildConfig | ✅ | `app/build.gradle.kts`, `data/remote/Supabase.kt` |
-| 2. Server schema: profiles (helpers are profiles with `is_helper`), requests, replies, messages, reviews, `helper_stats` view, `adjust_balance` RPC, RLS on every table, storage bucket `request-images`, realtime on messages | ✅ written, run it in the SQL editor | `supabase/schema.sql` |
-| 3. Auth + Profile online: sign-in/sign-up via Supabase, profile cached in Room (`users.remoteId`, Room v5 + `MIGRATION_4_5`), profile edit and balance via server, session dropped when the Supabase session is gone | ✅ code, ⬜ not yet tested against a live project | `data/repository/AuthRepository.kt` |
-| 4. Requests CRUD online: create/edit/delete go to Supabase first, feed (newest 100) + own requests mirrored into Room (`requests.remoteId`) on login, app start and when Home/Explore open; authors cached as `users` rows; pictures uploaded to the `request-images` bucket and shown from their public URL (Coil); save/delete errors shown on the form | ✅ code, ⬜ not yet tested against a live project | `RequestRepository`, `data/remote/RequestDtos.kt` |
+| 2. Server schema: profiles (helpers are profiles with `is_helper`), requests, replies, messages, reviews, `helper_stats` view, `adjust_balance` RPC, RLS on every table, storage bucket `request-images`, realtime on messages, table GRANTs for `authenticated` | ✅ run on the live project | `supabase/schema.sql` |
+| 3. Auth + Profile online: sign-in/sign-up via Supabase, profile cached in Room (`users.remoteId`, Room v5 + `MIGRATION_4_5`), profile edit and balance via server, session dropped when the Supabase session is gone | ✅ tested live 2026-11-26 | `data/repository/AuthRepository.kt` |
+| 4. Requests CRUD online: create/edit/delete go to Supabase first, feed (newest 100) + own requests mirrored into Room (`requests.remoteId`) on login, app start and when Home/Explore open; authors cached as `users` rows; pictures uploaded to the `request-images` bucket and shown from their public URL (Coil); save/delete errors shown on the form | ✅ tested live 2026-11-26 | `RequestRepository`, `data/remote/RequestDtos.kt` |
 | 5. Helpers from `profiles` + `helper_stats` instead of seed | ⬜ | `HelperRepository` |
 | 6. Replies online | ⬜ | `ReplyRepository` |
 | 7. Chat online + Realtime (`messages`, sender/receiver) | ⬜ | `ChatRepository` |
@@ -187,3 +188,4 @@ Accept Help -> To Do -> Submit Answer -> Verify (pay) / Revise -> Rate. `request
 
 - [ ] Emulator testing of: image picking, Withdraw, edit/delete request, LinkedIn field, rotation on new screens, and a visual pass over dark mode.
 - [ ] Some dynamic strings (e.g. dates, helper-specific text) are not translated to Indonesian.
+- [ ] UAS required: release on **Play Store Internal Testing** (Play Console account, keystore + release signing, `bundleRelease`, lecturer added as tester).
