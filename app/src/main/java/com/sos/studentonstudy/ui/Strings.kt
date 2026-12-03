@@ -101,6 +101,7 @@ private val INDONESIAN_PATTERNS = listOf(
     Regex("(.+) withdrawn") to "$1 ditarik",
     Regex("You only have (.+)") to "Saldo Anda hanya $1",
     Regex("Budget is higher than your balance \\((.+)\\)") to "Budget melebihi saldo Anda ($1)",
+    Regex("\"(.+)\" is not allowed\\. SOS is for study help only") to "\"$1\" tidak diizinkan. SOS hanya untuk bantuan belajar",
     Regex("Password must be at least (\\d+) characters") to "Kata sandi minimal $1 karakter",
     Regex("Sent to (.+) · (.+)") to "Dikirim ke $1 · $2",
     Regex("You posted a request · (.+)") to "Anda memposting request · $1",

@@ -60,7 +60,7 @@ class HelperRepositoryImpl(
                 val existing = helperDao.findByRemoteId(profile.id)
                 val entity = HelperEntity(
                     id = existing?.id ?: 0,
-                    name = profile.name,
+                    name = profile.name.ifBlank { "Helper" },
                     rating = stat?.rating ?: 0.0,
                     helps = (stat?.helps ?: 0).toInt(),
                     requests = (stat?.requests ?: 0).toInt(),
