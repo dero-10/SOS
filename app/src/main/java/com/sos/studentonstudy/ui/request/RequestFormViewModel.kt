@@ -129,7 +129,9 @@ class RequestFormViewModel @Inject constructor(
         val state = _uiState.value
         if (state.saving) return
         viewModelScope.launch {
-            val balance = auth.currentUser.first()?.balance ?: 0L
+            // An online request's budget is already held by the server, so editing may reuse it.
+            val held = original?.takeIf { it.remoteId != null }?.budget ?: 0L
+            val balance = (auth.currentUser.first()?.balance ?: 0L) + held
             val titleError = when {
                 helperId != null -> null
                 state.title.isBlank() -> "Title is required"
