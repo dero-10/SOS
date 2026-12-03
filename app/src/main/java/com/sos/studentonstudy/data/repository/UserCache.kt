@@ -8,15 +8,17 @@ import com.sos.studentonstudy.data.remote.ProfileDto
 internal suspend fun UserDao.cacheProfile(profile: ProfileDto): Long {
     // Room needs a unique email; fall back to a placeholder when the profile has none.
     val email = profile.email.trim().lowercase().ifEmpty { "${profile.id}@users.sos.invalid" }
+    // Profiles without a name would show up as "Accept 's help?"; use the same fallback as chat.
+    val name = profile.name.ifBlank { "Student" }
     val existing = findByRemoteId(profile.id) ?: findByEmail(email)
     if (existing == null) {
         return insert(
             UserEntity(
-                name = profile.name, email = email, passwordHash = "", major = profile.major,
+                name = name, email = email, passwordHash = "", major = profile.major,
                 university = profile.university, linkedinUrl = profile.linkedinUrl, balance = 0, remoteId = profile.id
             )
         )
     }
-    updatePublicProfile(existing.id, profile.id, profile.name, email, profile.major, profile.university, profile.linkedinUrl)
+    updatePublicProfile(existing.id, profile.id, name, email, profile.major, profile.university, profile.linkedinUrl)
     return existing.id
 }
