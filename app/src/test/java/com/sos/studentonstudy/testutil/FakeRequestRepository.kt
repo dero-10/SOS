@@ -18,6 +18,8 @@ class FakeRequestRepository(
     val ownItems = MutableStateFlow(initialOwn)
     var refreshCalls = 0
         private set
+    /** What [refresh] returns; set to false to simulate a network failure. */
+    var refreshResult = true
 
     override val feed: Flow<List<RequestWithMeta>> = feedItems
     override val myRequests: Flow<List<RequestWithMeta>> = ownItems
@@ -32,7 +34,7 @@ class FakeRequestRepository(
 
     override suspend fun refresh(): Boolean {
         refreshCalls++
-        return true
+        return refreshResult
     }
 
     override suspend fun save(request: RequestEntity): Boolean {

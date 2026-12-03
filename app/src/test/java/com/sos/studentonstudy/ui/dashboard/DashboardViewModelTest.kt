@@ -58,4 +58,16 @@ class DashboardViewModelTest {
             assertEquals(listOf("New"), expectMostRecentItem().topRequests.map { it.request.title })
         }
     }
+
+    @Test fun `failed refresh shows error and retry clears it`() = runTest {
+        val repo = FakeRequestRepository().apply { refreshResult = false }
+        val viewModel = DashboardViewModel(FakeAuthRepository(), repo, FakeHelperRepository())
+        viewModel.uiState.test {
+            assertTrue(expectMostRecentItem().loadFailed)
+            repo.refreshResult = true
+            viewModel.retry()
+            assertFalse(expectMostRecentItem().loadFailed)
+            assertEquals(2, repo.refreshCalls)
+        }
+    }
 }
