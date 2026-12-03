@@ -11,7 +11,7 @@ plugins {
 
 // Supabase project settings live in local.properties (not committed):
 //   supabase.url=https://<project-ref>.supabase.co
-//   supabase.anonKey=<legacy anon key, starts with eyJ>
+//   supabase.anonKey=<publishable / anon key>
 // Leave them out to run the app fully offline on the local Room database.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -101,7 +101,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.7.2")
     implementation("androidx.room:room-ktx:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")
-    // Dependency injection: Hilt builds the repositories and ViewModels (see di/AppModule.kt).
+    // Dependency injection: Hilt builds the database, Supabase client, repositories and ViewModels.
     implementation("com.google.dagger:hilt-android:2.57.1")
     ksp("com.google.dagger:hilt-compiler:2.57.1")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
@@ -110,6 +110,7 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
+    implementation("io.github.jan-tennert.supabase:realtime-kt")
     implementation("io.ktor:ktor-client-okhttp:3.1.2")
     // Loads request pictures from Supabase Storage URLs (Coil 2.x works with this Compose BOM).
     implementation("io.coil-kt:coil-compose:2.7.0")

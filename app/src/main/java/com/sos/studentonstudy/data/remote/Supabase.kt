@@ -5,6 +5,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,6 +26,7 @@ object SupabaseProvider {
         ) {
             install(Auth)
             install(Postgrest)
+            install(Realtime)
             install(Storage)
         }
     }
@@ -39,8 +41,18 @@ data class ProfileDto(
     val major: String = "",
     val university: String = "",
     @SerialName("linkedin_url") val linkedinUrl: String = "",
-    val balance: Long = 0
+    val balance: Long = 0,
+    @SerialName("is_helper") val isHelper: Boolean = false,
+    val skills: List<String> = emptyList()
 )
+
+/** Who are you? → Mentor/Teacher makes the profile a helper (Explore → Helper, can be sent requests). */
+@Serializable
+data class HelperFlagUpdateDto(@SerialName("is_helper") val isHelper: Boolean)
+
+/** Set your expertise → shown as the helper's skills. */
+@Serializable
+data class SkillsUpdateDto(val skills: List<String>)
 
 /** Columns the app is allowed to change on its own profile. */
 @Serializable

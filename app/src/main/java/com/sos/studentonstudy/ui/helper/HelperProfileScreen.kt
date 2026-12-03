@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.helper
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,6 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStar
 import com.sos.studentonstudy.ui.SosText
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.StatBox
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.formatAgo

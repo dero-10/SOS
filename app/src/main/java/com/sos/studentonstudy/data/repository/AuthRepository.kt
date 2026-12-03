@@ -2,10 +2,17 @@ package com.sos.studentonstudy.data.repository
 
 import android.util.Log
 import com.sos.studentonstudy.data.SessionManager
+import com.sos.studentonstudy.data.local.TransactionDao
+import com.sos.studentonstudy.data.local.TransactionEntity
 import com.sos.studentonstudy.data.local.UserDao
 import com.sos.studentonstudy.data.local.UserEntity
+import com.sos.studentonstudy.data.remote.HelperFlagUpdateDto
 import com.sos.studentonstudy.data.remote.ProfileDto
 import com.sos.studentonstudy.data.remote.ProfileUpdateDto
+import com.sos.studentonstudy.data.remote.ReputationDto
+import com.sos.studentonstudy.data.remote.SkillsUpdateDto
+import com.sos.studentonstudy.data.remote.WalletEventDto
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
@@ -41,6 +48,23 @@ enum class AuthResult {
     ServerError
 }
 
+/** Roles on "Who are you?". Mentor and Teacher are helpers: they show up in Explore → Helper and can be sent requests. */
+const val ROLE_STUDENT = "Student"
+const val ROLE_MENTOR = "Mentor"
+const val ROLE_TEACHER = "Teacher"
+val ALL_ROLES = listOf(ROLE_STUDENT, ROLE_MENTOR, ROLE_TEACHER)
+
+fun isHelperRole(role: String): Boolean = role == ROLE_MENTOR || role == ROLE_TEACHER
+
+/** Profile → Reputation (Figma profile diagram). [successRate] is done ÷ accepted, null before the first accepted request. */
+data class Reputation(
+    val questionsAnswered: Int,
+    val rating: Double,
+    val reviews: Int,
+    val totalEarnings: Long,
+    val successRate: Int?
+)
+
 /** What the screens and ViewModels need from the account layer; lets tests swap in a fake. */
 interface AuthRepository {
     val isOnline: Boolean
@@ -53,6 +77,27 @@ interface AuthRepository {
     suspend fun withdraw(amount: Long): Boolean
     suspend fun syncSession()
     fun logout()
+
+    // Setup flow (Who are you? → Complete profile → Expertise → Interests). Role (as `is_helper`) and
+    // expertise (as helper skills) also go to Supabase; the other fields are kept in Room only.
+    // Defaults let test fakes ignore them.
+    /** Returns false when the change could not be saved (online and the server call failed). */
+    suspend fun updateRole(role: String): Boolean = true
+    suspend fun updateExperience(experience: String) {}
+    /** Returns false when the change could not be saved (online and the server call failed). */
+    suspend fun updateExpertise(subjects: List<String>): Boolean = true
+    suspend fun updateInterests(categories: List<String>) {}
+    /** [path] is a file in app-private storage, or null to go back to the initial avatar. */
+    suspend fun updatePhoto(path: String?) {}
+
+    /** Profile → Balance → Transaction History, newest first. */
+    val transactions: Flow<List<TransactionEntity>> get() = flowOf(emptyList())
+
+    /** Profile → Reputation; null when it could not be loaded. */
+    suspend fun reputation(): Reputation? = null
+
+    /** Pulls the balance and wallet history from the server (after a reward or payment); a no-op offline. */
+    suspend fun refreshWallet() {}
 }
 
 /**
@@ -65,6 +110,7 @@ interface AuthRepository {
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthRepositoryImpl(
     private val userDao: UserDao,
+    private val transactionDao: TransactionDao,
     private val session: SessionManager,
     private val remote: SupabaseClient?,
     private val appScope: CoroutineScope
@@ -120,10 +166,92 @@ class AuthRepositoryImpl(
     }
 
     /** Adds credits to the balance (simulated purchase, there is no payment gateway yet). */
-    override suspend fun topUp(amount: Long): Boolean = adjustBalance(amount)
+    override suspend fun topUp(amount: Long): Boolean = adjustBalance(amount).also { if (it) record("Bought credits", amount) }
 
     /** Removes [amount] from the balance; false when the balance is too low. */
-    override suspend fun withdraw(amount: Long): Boolean = adjustBalance(-amount)
+    override suspend fun withdraw(amount: Long): Boolean = adjustBalance(-amount).also { if (it) record("Withdrew to bank", -amount) }
+
+    /** Offline the history is kept in Room; online the server writes `wallet_events`, which are pulled instead. */
+    private suspend fun record(title: String, amount: Long) {
+        if (remote == null) log(title, amount) else refreshWallet()
+    }
+
+    override suspend fun refreshWallet() {
+        val client = remote ?: return
+        val id = session.userId.value ?: return
+        val uid = client.auth.currentUserOrNull()?.id ?: return
+        runCatching {
+            client.from(PROFILES).select { filter { eq("id", uid) } }.decodeSingleOrNull<ProfileDto>()
+                ?.let { userDao.setBalance(id, it.balance) }
+            val events = client.from("wallet_events").select {
+                order("created_at", Order.DESCENDING)
+                limit(WALLET_LIMIT)
+            }.decodeList<WalletEventDto>()
+            for (event in events) {
+                if (transactionDao.findByRemoteId(event.id) != null) continue
+                transactionDao.insert(
+                    TransactionEntity(
+                        userId = id, title = event.title, amount = event.amount,
+                        createdAt = event.createdAt.toEpochMilliseconds(), remoteId = event.id
+                    )
+                )
+            }
+        }.onFailure { Log.w(TAG, "Wallet refresh failed", it) }
+    }
+
+    override suspend fun reputation(): Reputation? {
+        val id = session.userId.value ?: return null
+        val client = remote ?: return Reputation(userDao.replyCount(id), 0.0, 0, 0, null)
+        return runCatching {
+            val dto = client.postgrest.rpc("my_reputation").decodeAs<ReputationDto>()
+            Reputation(
+                questionsAnswered = dto.answered.toInt(),
+                rating = dto.rating,
+                reviews = dto.reviews.toInt(),
+                totalEarnings = dto.earnings,
+                successRate = if (dto.accepted == 0L) null else (dto.done * 100 / dto.accepted).toInt()
+            )
+        }.onFailure { Log.w(TAG, "Reputation failed", it) }.getOrNull()
+    }
+
+    override val transactions: Flow<List<TransactionEntity>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else transactionDao.observe(id)
+    }
+
+    private suspend fun log(title: String, amount: Long) {
+        val id = session.userId.value ?: return
+        transactionDao.insert(TransactionEntity(userId = id, title = title, amount = amount))
+    }
+
+    override suspend fun updateRole(role: String): Boolean {
+        val id = session.userId.value ?: return false
+        if (!updateOwnProfile("Role update") { HelperFlagUpdateDto(isHelperRole(role)) }) return false
+        userDao.updateRole(id, role)
+        return true
+    }
+
+    override suspend fun updateExperience(experience: String) { session.userId.value?.let { userDao.updateExperience(it, experience.trim()) } }
+
+    override suspend fun updateExpertise(subjects: List<String>): Boolean {
+        val id = session.userId.value ?: return false
+        if (!updateOwnProfile("Skills update") { SkillsUpdateDto(subjects) }) return false
+        userDao.updateExpertise(id, subjects.joinToString(","))
+        return true
+    }
+
+    /** Patches the signed-in user's `profiles` row; true offline (nothing to send) or when the server accepted it. */
+    private suspend inline fun <reified T : Any> updateOwnProfile(what: String, body: () -> T): Boolean {
+        val client = remote ?: return true
+        val uid = client.auth.currentUserOrNull()?.id ?: return false
+        val value = body()
+        return runCatching {
+            client.from(PROFILES).update(value) { filter { eq("id", uid) } }
+        }.onFailure { Log.w(TAG, "$what failed", it) }.isSuccess
+    }
+    override suspend fun updateInterests(categories: List<String>) {
+        session.userId.value?.let { userDao.updateInterests(it, categories.joinToString(",")) }
+    }
+    override suspend fun updatePhoto(path: String?) { session.userId.value?.let { userDao.updatePhoto(it, path) } }
 
     private suspend fun adjustBalance(delta: Long): Boolean {
         val id = session.userId.value ?: return false
@@ -172,6 +300,7 @@ class AuthRepositoryImpl(
             return AuthResult.ServerError
         }
         session.start(cacheProfile(profile))
+        refreshWallet()
         return AuthResult.Success
     }
 
@@ -185,7 +314,10 @@ class AuthRepositoryImpl(
                 UserEntity(
                     name = profile.name, email = email, passwordHash = "",
                     major = profile.major, university = profile.university,
-                    linkedinUrl = profile.linkedinUrl, balance = profile.balance, remoteId = profile.id
+                    linkedinUrl = profile.linkedinUrl, balance = profile.balance, remoteId = profile.id,
+                    // Blank for a student, so the setup flow still asks "Who are you?".
+                    role = if (profile.isHelper) ROLE_MENTOR else "",
+                    expertise = profile.skills.joinToString(",")
                 )
             )
         }
@@ -193,6 +325,14 @@ class AuthRepositoryImpl(
             existing.id, profile.id, profile.name, email, profile.major,
             profile.university, profile.linkedinUrl, profile.balance
         )
+        // The server decides whether this account is a helper; Mentor vs Teacher is only kept locally.
+        when {
+            profile.isHelper && !isHelperRole(existing.role) -> userDao.updateRole(existing.id, ROLE_MENTOR)
+            !profile.isHelper && isHelperRole(existing.role) -> userDao.updateRole(existing.id, ROLE_STUDENT)
+        }
+        if (existing.expertise.isBlank() && profile.skills.isNotEmpty()) {
+            userDao.updateExpertise(existing.id, profile.skills.joinToString(","))
+        }
         return existing.id
     }
 
@@ -244,6 +384,7 @@ class AuthRepositoryImpl(
     private companion object {
         const val TAG = "AuthRepository"
         const val PROFILES = "profiles"
+        const val WALLET_LIMIT = 200L
     }
 }
 

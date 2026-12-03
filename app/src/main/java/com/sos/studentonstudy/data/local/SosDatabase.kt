@@ -12,9 +12,10 @@ import androidx.room.RoomDatabase
         HelperEntity::class,
         HelpHistoryEntity::class,
         ReplyEntity::class,
-        ChatMessageEntity::class
+        ChatMessageEntity::class,
+        TransactionEntity::class
     ],
-    version = 5,
+    version = 9,
     exportSchema = true
 )
 abstract class SosDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class SosDatabase : RoomDatabase() {
     abstract fun helperDao(): HelperDao
     abstract fun replyDao(): ReplyDao
     abstract fun chatDao(): ChatDao
+    abstract fun transactionDao(): TransactionDao
 
     companion object {
         fun create(context: Context): SosDatabase =

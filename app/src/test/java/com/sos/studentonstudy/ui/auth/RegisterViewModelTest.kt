@@ -13,7 +13,7 @@ class RegisterViewModelTest {
     @get:Rule val mainRule = MainDispatcherRule()
 
     private fun filled(repo: FakeAuthRepository) = RegisterViewModel(repo).apply {
-        onNameChange("Ana"); onEmailChange("ana@sos.com"); onPasswordChange("secret1"); onConfirmChange("secret1")
+        onEmailChange("ana@sos.com"); onPasswordChange("secret1"); onConfirmChange("secret1")
     }
 
     @Test fun `successful registration marks the state registered`() {
@@ -32,10 +32,27 @@ class RegisterViewModelTest {
     @Test fun `mismatched passwords never reach the repository`() {
         val repo = FakeAuthRepository()
         val vm = RegisterViewModel(repo).apply {
-            onNameChange("Ana"); onEmailChange("ana@sos.com"); onPasswordChange("secret1"); onConfirmChange("other11")
+            onEmailChange("ana@sos.com"); onPasswordChange("secret1"); onConfirmChange("other11")
             submit()
         }
         assertEquals("Passwords do not match", vm.uiState.value.confirmError)
         assertEquals(0, repo.registerCalls)
+    }
+
+    @Test fun `invalid email and short password never reach the repository`() {
+        val repo = FakeAuthRepository()
+        val vm = RegisterViewModel(repo).apply {
+            onEmailChange("ana"); onPasswordChange("123"); onConfirmChange("123")
+            submit()
+        }
+        assertEquals("Enter a valid email address", vm.uiState.value.emailError)
+        assertEquals("Password must be at least 6 characters", vm.uiState.value.passwordError)
+        assertEquals(0, repo.registerCalls)
+    }
+
+    @Test fun `provisional name comes from the email`() {
+        assertEquals("Ana.putri", provisionalName("ana.putri@sos.com"))
+        assertEquals("Budi", provisionalName("  budi@kampus.ac.id "))
+        assertEquals("Student", provisionalName("@sos.com"))
     }
 }

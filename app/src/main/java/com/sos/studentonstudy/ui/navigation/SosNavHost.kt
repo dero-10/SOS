@@ -29,6 +29,12 @@ import com.sos.studentonstudy.ui.SosBackground
 import com.sos.studentonstudy.ui.SosBottomBar
 import com.sos.studentonstudy.ui.auth.LoginScreen
 import com.sos.studentonstudy.ui.auth.RegisterScreen
+import com.sos.studentonstudy.ui.onboarding.OnboardingScreen
+import com.sos.studentonstudy.ui.onboarding.SplashScreen
+import com.sos.studentonstudy.ui.profile.BalanceScreen
+import com.sos.studentonstudy.ui.profile.DisplayScreen
+import com.sos.studentonstudy.ui.profile.LanguageScreen
+import com.sos.studentonstudy.ui.setup.SetupScreen
 import com.sos.studentonstudy.ui.chat.ChatDetailScreen
 import com.sos.studentonstudy.ui.chat.ChatDetailViewModel
 import com.sos.studentonstudy.ui.chat.ChatListScreen
@@ -44,6 +50,13 @@ import com.sos.studentonstudy.ui.request.RequestFormScreen
 import com.sos.studentonstudy.ui.request.RequestFormViewModel
 
 object Routes {
+    const val SPLASH = "splash"
+    const val ONBOARDING = "onboarding"
+    /** Who are you? → Connect LinkedIn → Verified → Complete profile → Expertise → Interests → Notifications. */
+    const val SETUP = "setup"
+    const val LANGUAGE = "language"
+    const val DISPLAY = "display"
+    const val BALANCE = "balance"
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val HOME = "home"
@@ -79,7 +92,7 @@ private val topLevelDestinations = listOf(
 )
 
 @Composable
-fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberNavController()) {
+fun SosNavHost(isLoggedIn: Boolean, onboardingSeen: Boolean, navController: NavHostController = rememberNavController()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = topLevelDestinations.any { it.route == currentRoute }
@@ -101,9 +114,28 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.TopCenter) {
             NavHost(
                 navController = navController,
-                startDestination = if (isLoggedIn) Routes.HOME else Routes.LOGIN,
+                startDestination = Routes.SPLASH,
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxSize()
             ) {
+                composable(Routes.SPLASH) {
+                    SplashScreen(onFinished = {
+                        val next = when {
+                            isLoggedIn -> Routes.HOME
+                            onboardingSeen -> Routes.LOGIN
+                            else -> Routes.ONBOARDING
+                        }
+                        navController.navigate(next) { popUpTo(Routes.SPLASH) { inclusive = true } }
+                    })
+                }
+                composable(Routes.ONBOARDING) {
+                    OnboardingScreen(
+                        onGetStarted = {
+                            navController.navigate(Routes.LOGIN) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
+                            navController.navigate(Routes.REGISTER)
+                        },
+                        onLogin = { navController.navigate(Routes.LOGIN) { popUpTo(Routes.ONBOARDING) { inclusive = true } } }
+                    )
+                }
                 composable(Routes.LOGIN) {
                     LoginScreen(
                         onLoggedIn = { navController.enterApp() },
@@ -112,15 +144,20 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
                 }
                 composable(Routes.REGISTER) {
                     RegisterScreen(
-                        onRegistered = { navController.enterApp() },
-                        onLogin = { navController.popBackStack() }
+                        // A new account goes through the setup steps before Home.
+                        onRegistered = { navController.navigate(Routes.SETUP) { popUpTo(navController.graph.id) { inclusive = true } } },
+                        onLogin = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() }
                     )
+                }
+                composable(Routes.SETUP) {
+                    SetupScreen(onFinished = { navController.enterApp() })
                 }
                 composable(Routes.HOME) {
                     DashboardScreen(
                         onAddRequest = { navController.navigate(Routes.requestForm()) },
                         onOpenRequest = { navController.navigate(Routes.requestDetail(it)) },
-                        onSeeAll = { navController.navigateToTopLevel(Routes.EXPLORE) }
+                        onOpenHelper = { navController.navigate(Routes.helperProfile(it)) }
                     )
                 }
                 composable(Routes.EXPLORE) {
@@ -136,7 +173,8 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
                 ) { entry ->
                     RequestDetailScreen(
                         onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
-                        onEdit = { navController.navigate(Routes.requestForm(it)) }
+                        onEdit = { navController.navigate(Routes.requestForm(it)) },
+                        onChat = { navController.navigate(Routes.chatDetail(it)) }
                     )
                 }
                 composable(
@@ -187,7 +225,21 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
                     RecentScreen(onOpenRequest = { navController.navigate(Routes.requestDetail(it)) })
                 }
                 composable(Routes.PROFILE) {
-                    ProfileScreen(onLoggedOut = { navController.leaveApp() })
+                    ProfileScreen(
+                        onLoggedOut = { navController.leaveApp() },
+                        onOpenLanguage = { navController.navigate(Routes.LANGUAGE) { launchSingleTop = true } },
+                        onOpenDisplay = { navController.navigate(Routes.DISPLAY) { launchSingleTop = true } },
+                        onOpenBalance = { navController.navigate(Routes.BALANCE) { launchSingleTop = true } }
+                    )
+                }
+                composable(Routes.LANGUAGE) { entry ->
+                    LanguageScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
+                }
+                composable(Routes.DISPLAY) { entry ->
+                    DisplayScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
+                }
+                composable(Routes.BALANCE) { entry ->
+                    BalanceScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
                 }
             }
         }

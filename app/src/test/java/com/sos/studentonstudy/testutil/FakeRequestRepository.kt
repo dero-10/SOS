@@ -2,6 +2,7 @@ package com.sos.studentonstudy.testutil
 
 import com.sos.studentonstudy.data.local.RequestEntity
 import com.sos.studentonstudy.data.local.RequestWithMeta
+import com.sos.studentonstudy.data.repository.FlowResult
 import com.sos.studentonstudy.data.repository.RequestRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ class FakeRequestRepository(
 
     override val feed: Flow<List<RequestWithMeta>> = feedItems
     override val myRequests: Flow<List<RequestWithMeta>> = ownItems
+    val assignedItems = MutableStateFlow<List<RequestWithMeta>>(emptyList())
+    override val assignedToMe: Flow<List<RequestWithMeta>> = assignedItems
 
     override fun observe(id: Long): Flow<RequestWithMeta?> =
         ownItems.map { items -> items.firstOrNull { it.request.id == id } }
@@ -45,6 +48,12 @@ class FakeRequestRepository(
         feedItems.value = feedItems.value.filterNot { it.request.id == request.id }
         return true
     }
+
+    override suspend fun acceptHelp(requestId: Long, helperId: Long) = FlowResult.Ok
+    override suspend fun submitAnswer(requestId: Long, answer: String, link: String?) = FlowResult.Ok
+    override suspend fun reviewAnswer(requestId: Long, accept: Boolean, note: String) =
+        if (accept) FlowResult.Ok else FlowResult.Revised
+    override suspend fun rateHelper(requestId: Long, stars: Int, comment: String) = FlowResult.Ok
 
     override suspend fun sweepImages() = Unit
 }

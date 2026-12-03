@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.chat
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,6 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSearchBar
 import com.sos.studentonstudy.ui.SosText
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.formatTimeAgo
 
 /** Chat tab: search plus one row per conversation, newest first. */

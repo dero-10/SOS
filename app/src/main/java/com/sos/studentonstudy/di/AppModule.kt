@@ -5,79 +5,64 @@ import com.sos.studentonstudy.data.AppSettings
 import com.sos.studentonstudy.data.AppSettingsImpl
 import com.sos.studentonstudy.data.RequestImageFiles
 import com.sos.studentonstudy.data.SessionManager
+import com.sos.studentonstudy.data.local.ChatDao
+import com.sos.studentonstudy.data.local.HelperDao
+import com.sos.studentonstudy.data.local.ReplyDao
+import com.sos.studentonstudy.data.local.RequestDao
 import com.sos.studentonstudy.data.local.SosDatabase
+import com.sos.studentonstudy.data.local.TransactionDao
+import com.sos.studentonstudy.data.local.UserDao
 import com.sos.studentonstudy.data.remote.SupabaseProvider
-import com.sos.studentonstudy.data.repository.AuthRepository
-import com.sos.studentonstudy.data.repository.AuthRepositoryImpl
-import com.sos.studentonstudy.data.repository.ChatRepository
-import com.sos.studentonstudy.data.repository.ChatRepositoryImpl
-import com.sos.studentonstudy.data.repository.HelperRepository
-import com.sos.studentonstudy.data.repository.HelperRepositoryImpl
-import com.sos.studentonstudy.data.repository.ReplyRepository
-import com.sos.studentonstudy.data.repository.RequestRepository
-import com.sos.studentonstudy.data.repository.RequestRepositoryImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.jan.supabase.SupabaseClient
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import javax.inject.Qualifier
+import javax.inject.Singleton
+
+/** Scope for app-wide background work (syncing, Realtime) that outlives any screen. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope
 
 /**
- * Tells Hilt how to build the app's dependencies. Everything is @Singleton: one instance
- * for the whole app, shared by every ViewModel (the same objects the old AppContainer made).
+ * Holds the Supabase client, or null when local.properties has no Supabase keys
+ * and the app runs offline on Room only.
  */
+class RemoteClient(val client: SupabaseClient?)
+
+/** App-wide singletons: database and its DAOs, session, settings, Supabase client. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-
-    /** Background scope for work that outlives a screen (seeding, session sync). */
-    @Provides @Singleton
-    fun provideAppScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     @Provides @Singleton
     fun provideDatabase(@ApplicationContext context: Context): SosDatabase = SosDatabase.create(context)
 
+    @Provides fun provideUserDao(db: SosDatabase): UserDao = db.userDao()
+    @Provides fun provideRequestDao(db: SosDatabase): RequestDao = db.requestDao()
+    @Provides fun provideHelperDao(db: SosDatabase): HelperDao = db.helperDao()
+    @Provides fun provideReplyDao(db: SosDatabase): ReplyDao = db.replyDao()
+    @Provides fun provideChatDao(db: SosDatabase): ChatDao = db.chatDao()
+    @Provides fun provideTransactionDao(db: SosDatabase): TransactionDao = db.transactionDao()
+
     @Provides @Singleton
     fun provideSession(@ApplicationContext context: Context): SessionManager = SessionManager(context)
-
-    /** Null when local.properties has no Supabase keys: the app then runs offline only. */
-    @Provides @Singleton
-    fun provideSupabase(): SupabaseClient? = SupabaseProvider.createOrNull()
 
     @Provides @Singleton
     fun provideSettings(@ApplicationContext context: Context): AppSettings = AppSettingsImpl(context)
 
     @Provides @Singleton
-    fun provideAuthRepository(
-        database: SosDatabase,
-        session: SessionManager,
-        supabase: SupabaseClient?,
-        appScope: CoroutineScope
-    ): AuthRepository = AuthRepositoryImpl(database.userDao(), session, supabase, appScope)
+    fun provideRemoteClient(): RemoteClient = RemoteClient(SupabaseProvider.createOrNull())
 
     @Provides @Singleton
-    fun provideRequestRepository(
-        @ApplicationContext context: Context,
-        database: SosDatabase,
-        session: SessionManager,
-        supabase: SupabaseClient?
-    ): RequestRepository = RequestRepositoryImpl(
-        database.requestDao(), database.userDao(), session, RequestImageFiles(context, database.requestDao()), supabase
-    )
+    fun provideRequestImageFiles(@ApplicationContext context: Context, requestDao: RequestDao): RequestImageFiles =
+        RequestImageFiles(context, requestDao)
 
-    @Provides @Singleton
-    fun provideHelperRepository(database: SosDatabase): HelperRepository = HelperRepositoryImpl(database.helperDao())
-
-    @Provides @Singleton
-    fun provideReplyRepository(database: SosDatabase, session: SessionManager): ReplyRepository =
-        ReplyRepository(database.replyDao(), session)
-
-    @Provides @Singleton
-    fun provideChatRepository(database: SosDatabase, session: SessionManager): ChatRepository =
-        ChatRepositoryImpl(database.chatDao(), database.requestDao(), session)
+    @Provides @Singleton @ApplicationScope
+    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 }

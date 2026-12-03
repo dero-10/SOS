@@ -1,5 +1,6 @@
 package com.sos.studentonstudy.ui.profile
 
+import com.sos.studentonstudy.data.ThemeMode
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.testutil.FakeAppSettings
 import com.sos.studentonstudy.testutil.FakeAuthRepository
@@ -65,7 +66,7 @@ class ProfileViewModelTest {
         val form = vm.uiState.value.form
         assertNotNull(form)
         assertNull(form!!.nameError)
-        assertEquals("Enter a LinkedIn link, e.g. linkedin.com/in/yourname", form.linkedinError)
+        assertEquals("Enter your LinkedIn profile link, e.g. linkedin.com/in/yourname", form.linkedinError)
     }
 
     @Test fun `withdrawing more than the balance shows an error`() = runTest {
@@ -97,10 +98,10 @@ class ProfileViewModelTest {
         assertNull(vm.uiState.value.form)
     }
 
-    @Test fun `dark mode toggle goes through settings`() = runTest {
+    @Test fun `theme mode change goes through settings`() = runTest {
         val vm = vm(user())
-        vm.setDarkMode(true)
-        assertTrue(vm.darkMode.value)
-        assertTrue(settings.darkMode.value)
+        vm.setThemeMode(ThemeMode.Dark)
+        assertEquals(ThemeMode.Dark, vm.themeMode.value)
+        assertEquals(ThemeMode.Dark, settings.themeMode.value)
     }
 }
