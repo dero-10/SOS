@@ -5,6 +5,7 @@ import com.sos.studentonstudy.data.SessionManager
 import com.sos.studentonstudy.data.local.AnswerCount
 import com.sos.studentonstudy.data.local.AnswerDao
 import com.sos.studentonstudy.data.local.AnswerEntity
+import com.sos.studentonstudy.data.local.AnswerStatus
 import com.sos.studentonstudy.data.local.RequestDao
 import com.sos.studentonstudy.data.local.RequestStatus
 import com.sos.studentonstudy.data.local.TransactionDao
@@ -153,7 +154,7 @@ class AnswerRepositoryImpl(
     override suspend fun resubmit(answerId: Long, content: String, attachmentName: String?): Boolean {
         val client = remote ?: return false
         return runCatching {
-            val saved = client.from(ANSWERS).update(AnswerResubmitDto(content.trim(), attachmentName)) {
+            val saved = client.from(ANSWERS).update(AnswerResubmitDto(content.trim(), attachmentName, AnswerStatus.SUBMITTED)) {
                 filter { eq("id", answerId) }
                 select(Columns.raw(ANSWER_COLUMNS))
             }.decodeSingle<AnswerDto>()

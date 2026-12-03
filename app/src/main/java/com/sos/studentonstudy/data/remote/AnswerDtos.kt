@@ -55,12 +55,16 @@ data class AnswerWriteDto(
     @SerialName("attachment_name") val attachmentName: String?
 )
 
-/** The columns a helper writes when resubmitting an answer that was sent back. */
+/**
+ * The columns a helper writes when resubmitting an answer that was sent back.
+ * [status] has no default on purpose: kotlinx.serialization leaves default values out of the JSON,
+ * so the server would never see "submitted" and the RLS policy would reject the update.
+ */
 @Serializable
 data class AnswerResubmitDto(
     val content: String,
     @SerialName("attachment_name") val attachmentName: String?,
-    val status: String = "submitted"
+    val status: String
 )
 
 /** A row of `public.transactions`. */
