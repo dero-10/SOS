@@ -10,7 +10,7 @@ plugins {
 
 // Supabase project settings live in local.properties (not committed):
 //   supabase.url=https://<project-ref>.supabase.co
-//   supabase.anonKey=<publishable / anon key>
+//   supabase.anonKey=<legacy anon key, starts with eyJ>
 // Leave them out to run the app fully offline on the local Room database.
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
