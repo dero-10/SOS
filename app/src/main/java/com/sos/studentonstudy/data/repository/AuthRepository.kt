@@ -7,6 +7,7 @@ import com.sos.studentonstudy.data.local.TransactionEntity
 import com.sos.studentonstudy.data.local.UserDao
 import com.sos.studentonstudy.data.local.UserEntity
 import com.sos.studentonstudy.data.remote.HelperFlagUpdateDto
+import com.sos.studentonstudy.data.remote.LastSeenUpdateDto
 import com.sos.studentonstudy.data.remote.ProfileDto
 import com.sos.studentonstudy.data.remote.ProfileUpdateDto
 import com.sos.studentonstudy.data.remote.ReputationDto
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
@@ -300,6 +302,8 @@ class AuthRepositoryImpl(
             return AuthResult.ServerError
         }
         session.start(cacheProfile(profile))
+        // Runs at login and at every app start; without it every helper looks offline to others.
+        updateOwnProfile("Last-seen update") { LastSeenUpdateDto(Clock.System.now()) }
         refreshWallet()
         return AuthResult.Success
     }

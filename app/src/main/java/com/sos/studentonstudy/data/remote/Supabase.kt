@@ -7,6 +7,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
+import kotlinx.datetime.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,6 +50,13 @@ data class ProfileDto(
 /** Who are you? → Mentor/Teacher makes the profile a helper (Explore → Helper, can be sent requests). */
 @Serializable
 data class HelperFlagUpdateDto(@SerialName("is_helper") val isHelper: Boolean)
+
+/**
+ * Marks the user as recently active, so helpers show as online in Explore (see `HelperRepository`).
+ * No default value on purpose: kotlinx.serialization does not send fields that still hold their default.
+ */
+@Serializable
+data class LastSeenUpdateDto(@SerialName("last_seen_at") val lastSeenAt: Instant)
 
 /** Set your expertise → shown as the helper's skills. */
 @Serializable
