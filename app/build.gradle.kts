@@ -35,9 +35,28 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProperty("supabase.anonKey")}\"")
     }
 
+    // Upload key for Google Play, also read from local.properties (never commit the keystore or passwords):
+    //   release.storeFile=/absolute/path/to/sos-upload.jks
+    //   release.storePassword=...
+    //   release.keyAlias=sos-upload
+    //   release.keyPassword=...
+    // Without these, `bundleRelease` still builds but the bundle is unsigned and Play Console rejects it.
+    val releaseStoreFile = localProperty("release.storeFile")
+    signingConfigs {
+        if (releaseStoreFile.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProperty("release.storePassword")
+                keyAlias = localProperty("release.keyAlias")
+                keyPassword = localProperty("release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
