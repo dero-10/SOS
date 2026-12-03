@@ -106,6 +106,11 @@ private val INDONESIAN_PATTERNS = listOf(
     Regex("You posted a request · (.+)") to "Anda memposting request · $1",
     Regex("Say hello to (.+)") to "Sapa $1",
     Regex("Remove (.+)") to "Hapus $1",
+    Regex("Answers \\((\\d+)\\)") to "Jawaban ($1)",
+    Regex("(\\d+) answers  •  (.+)  •  (.+) ago") to "$1 jawaban  •  $2  •  $3 lalu",
+    Regex("(.+) accepted your answer to \"(.+)\"\\.") to "$1 menerima jawaban Anda untuk \"$2\".",
+    Regex("(.+) goes to (.+) and the request is closed\\. This cannot be undone\\.") to
+        "$1 dibayarkan ke $2 dan request ditutup. Tindakan ini tidak dapat dibatalkan.",
     Regex("(.+) ago") to "$1 lalu"
 )
 
@@ -192,5 +197,38 @@ private val INDONESIAN = mapOf(
     "Could not save your request. Check your connection and try again" to "Request tidak dapat disimpan. Periksa koneksi Anda dan coba lagi",
     "Could not delete your request. Check your connection and try again" to "Request tidak dapat dihapus. Periksa koneksi Anda dan coba lagi",
     "Couldn't load the latest data. Check your connection." to "Data terbaru gagal dimuat. Periksa koneksi Anda.",
-    "Retry" to "Coba lagi"
+    "Retry" to "Coba lagi",
+    // Answers, Balance, History
+    "Submit Answer" to "Kirim Jawaban", "Revise Answer" to "Revisi Jawaban", "Resubmit Answer" to "Kirim Ulang Jawaban",
+    "Review Answer" to "Tinjau Jawaban", "Your answer" to "Jawaban Anda",
+    "Explain your solution step by step" to "Jelaskan solusi Anda langkah demi langkah",
+    "Write your answer" to "Tulis jawaban Anda", "Answer must be at least 10 characters" to "Jawaban minimal 10 karakter",
+    "Answers need an internet connection" to "Jawaban membutuhkan koneksi internet",
+    "Could not send your answer. Check your connection and try again" to "Jawaban tidak dapat dikirim. Periksa koneksi Anda dan coba lagi",
+    "Revision requested" to "Revisi diminta", "Revision note" to "Catatan revisi",
+    "The requester asked for changes." to "Pemilik request meminta perubahan.",
+    "Waiting for review" to "Menunggu ditinjau", "Accepted" to "Diterima", "Answered" to "Terjawab", "Floating" to "Belum terjawab",
+    "No answers yet." to "Belum ada jawaban.", "Answer this request" to "Jawab request ini",
+    "Rate this answer" to "Beri nilai jawaban ini", "Note for the helper" to "Catatan untuk helper",
+    "What was good, or what should change?" to "Apa yang sudah bagus, atau apa yang perlu diubah?",
+    "Request Revision" to "Minta Revisi", "Accept & Pay" to "Terima & Bayar", "Accept & Pay?" to "Terima & Bayar?",
+    "Choose a rating first" to "Pilih nilai terlebih dahulu",
+    "Tell the helper what to change in the note" to "Tulis di catatan apa yang perlu diubah helper",
+    "Could not accept the answer. Check your connection and try again" to "Jawaban tidak dapat diterima. Periksa koneksi Anda dan coba lagi",
+    "Could not send the revision request. Check your connection and try again" to "Permintaan revisi tidak dapat dikirim. Periksa koneksi Anda dan coba lagi",
+    "This answer can no longer be reviewed." to "Jawaban ini tidak dapat ditinjau lagi.",
+    "Answer Accepted!" to "Jawaban Diterima!", "added to your balance" to "ditambahkan ke saldo Anda",
+    "View Wallet" to "Lihat Dompet", "Back to Home" to "Kembali ke Beranda",
+    "Balance" to "Saldo", "Transaction History" to "Riwayat Transaksi", "History" to "Riwayat",
+    "My Requests" to "Request Saya", "My Answers" to "Jawaban Saya",
+    "Requests you post will show up here." to "Request yang Anda posting akan muncul di sini.",
+    "No answers yet" to "Belum ada jawaban",
+    "Open someone's request and tap Answer this request." to "Buka request orang lain dan ketuk Jawab request ini.",
+    "Log in with an online account to answer requests." to "Masuk dengan akun online untuk menjawab request.",
+    "Transaction history needs an internet connection" to "Riwayat transaksi membutuhkan koneksi internet",
+    "Log in with an online account to see it." to "Masuk dengan akun online untuk melihatnya.",
+    "No transactions yet" to "Belum ada transaksi",
+    "Top-ups, withdrawals and payments will show up here." to "Isi saldo, penarikan, dan pembayaran akan muncul di sini.",
+    "Request posted" to "Request diposting", "Request refund" to "Pengembalian request",
+    "Paid for an answer" to "Bayar jawaban", "Answer reward" to "Hadiah jawaban", "Transaction" to "Transaksi"
 )

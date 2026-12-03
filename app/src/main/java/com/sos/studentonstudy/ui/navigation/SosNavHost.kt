@@ -27,7 +27,14 @@ import androidx.navigation.navArgument
 import com.sos.studentonstudy.ui.BottomItem
 import com.sos.studentonstudy.ui.SosBackground
 import com.sos.studentonstudy.ui.SosBottomBar
+import com.sos.studentonstudy.ui.answer.AnswerAcceptedScreen
+import com.sos.studentonstudy.ui.answer.AnswerAcceptedViewModel
+import com.sos.studentonstudy.ui.answer.AnswerFormScreen
+import com.sos.studentonstudy.ui.answer.AnswerFormViewModel
+import com.sos.studentonstudy.ui.answer.ReviewAnswerScreen
+import com.sos.studentonstudy.ui.answer.ReviewAnswerViewModel
 import com.sos.studentonstudy.ui.auth.LoginScreen
+import com.sos.studentonstudy.ui.balance.BalanceScreen
 import com.sos.studentonstudy.ui.auth.RegisterScreen
 import com.sos.studentonstudy.ui.chat.ChatDetailScreen
 import com.sos.studentonstudy.ui.chat.ChatDetailViewModel
@@ -35,6 +42,7 @@ import com.sos.studentonstudy.ui.chat.ChatListScreen
 import com.sos.studentonstudy.ui.dashboard.DashboardScreen
 import com.sos.studentonstudy.ui.explore.ExploreScreen
 import com.sos.studentonstudy.ui.helper.HelperProfileScreen
+import com.sos.studentonstudy.ui.history.HistoryScreen
 import com.sos.studentonstudy.ui.helper.HelperProfileViewModel
 import com.sos.studentonstudy.ui.profile.ProfileScreen
 import com.sos.studentonstudy.ui.recent.RecentScreen
@@ -56,6 +64,12 @@ object Routes {
     const val CHAT_DETAIL = "chat/{${ChatDetailViewModel.HELPER_ID_ARG}}"
     const val REQUEST_DETAIL = "request_detail/{${RequestDetailViewModel.REQUEST_ID_ARG}}"
     const val HELPER_PROFILE = "helper_profile/{${HelperProfileViewModel.HELPER_ID_ARG}}"
+    const val ANSWER_FORM = "answer_form?${AnswerFormViewModel.REQUEST_ID_ARG}={${AnswerFormViewModel.REQUEST_ID_ARG}}" +
+        "&${AnswerFormViewModel.ANSWER_ID_ARG}={${AnswerFormViewModel.ANSWER_ID_ARG}}"
+    const val REVIEW_ANSWER = "review_answer/{${ReviewAnswerViewModel.ANSWER_ID_ARG}}"
+    const val ANSWER_ACCEPTED = "answer_accepted/{${AnswerAcceptedViewModel.ANSWER_ID_ARG}}"
+    const val BALANCE = "balance"
+    const val HISTORY = "history"
 
     fun requestForm(requestId: Long = RequestFormViewModel.NEW_REQUEST_ID, helperId: Long = RequestFormViewModel.NO_HELPER) =
         "request_form?${RequestFormViewModel.REQUEST_ID_ARG}=$requestId&${RequestFormViewModel.HELPER_ID_ARG}=$helperId"
@@ -65,6 +79,14 @@ object Routes {
     fun requestDetail(requestId: Long) = "request_detail/$requestId"
 
     fun helperProfile(helperId: Long) = "helper_profile/$helperId"
+
+    /** Answer form: pass [requestId] to answer a request, or [answerId] to revise an answer. */
+    fun answerForm(requestId: Long = AnswerFormViewModel.NONE, answerId: Long = AnswerFormViewModel.NONE) =
+        "answer_form?${AnswerFormViewModel.REQUEST_ID_ARG}=$requestId&${AnswerFormViewModel.ANSWER_ID_ARG}=$answerId"
+
+    fun reviewAnswer(answerId: Long) = "review_answer/$answerId"
+
+    fun answerAccepted(answerId: Long) = "answer_accepted/$answerId"
 }
 
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
@@ -136,7 +158,53 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
                 ) { entry ->
                     RequestDetailScreen(
                         onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
-                        onEdit = { navController.navigate(Routes.requestForm(it)) }
+                        onEdit = { navController.navigate(Routes.requestForm(it)) },
+                        onAnswer = { navController.navigate(Routes.answerForm(requestId = it)) },
+                        onReviewAnswer = { navController.navigate(Routes.reviewAnswer(it)) },
+                        onReviseAnswer = { navController.navigate(Routes.answerForm(answerId = it)) },
+                        onAnswerAccepted = { navController.navigate(Routes.answerAccepted(it)) }
+                    )
+                }
+                composable(
+                    Routes.ANSWER_FORM,
+                    arguments = listOf(
+                        navArgument(AnswerFormViewModel.REQUEST_ID_ARG) {
+                            type = NavType.LongType
+                            defaultValue = AnswerFormViewModel.NONE
+                        },
+                        navArgument(AnswerFormViewModel.ANSWER_ID_ARG) {
+                            type = NavType.LongType
+                            defaultValue = AnswerFormViewModel.NONE
+                        }
+                    )
+                ) { entry ->
+                    AnswerFormScreen(onDone = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
+                }
+                composable(
+                    Routes.REVIEW_ANSWER,
+                    arguments = listOf(navArgument(ReviewAnswerViewModel.ANSWER_ID_ARG) { type = NavType.LongType })
+                ) { entry ->
+                    ReviewAnswerScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
+                }
+                composable(
+                    Routes.ANSWER_ACCEPTED,
+                    arguments = listOf(navArgument(AnswerAcceptedViewModel.ANSWER_ID_ARG) { type = NavType.LongType })
+                ) { entry ->
+                    AnswerAcceptedScreen(
+                        onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                        onViewWallet = { navController.navigate(Routes.BALANCE) },
+                        onHome = { navController.navigateToTopLevel(Routes.HOME) }
+                    )
+                }
+                composable(Routes.BALANCE) { entry ->
+                    BalanceScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
+                }
+                composable(Routes.HISTORY) { entry ->
+                    HistoryScreen(
+                        onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                        onOpenRequest = { navController.navigate(Routes.requestDetail(it)) },
+                        onReviseAnswer = { navController.navigate(Routes.answerForm(answerId = it)) },
+                        onAnswerAccepted = { navController.navigate(Routes.answerAccepted(it)) }
                     )
                 }
                 composable(
@@ -187,7 +255,11 @@ fun SosNavHost(isLoggedIn: Boolean, navController: NavHostController = rememberN
                     RecentScreen(onOpenRequest = { navController.navigate(Routes.requestDetail(it)) })
                 }
                 composable(Routes.PROFILE) {
-                    ProfileScreen(onLoggedOut = { navController.leaveApp() })
+                    ProfileScreen(
+                        onLoggedOut = { navController.leaveApp() },
+                        onOpenBalance = { navController.navigate(Routes.BALANCE) },
+                        onOpenHistory = { navController.navigate(Routes.HISTORY) }
+                    )
                 }
             }
         }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Payments
@@ -74,6 +75,8 @@ import com.sos.studentonstudy.ui.formatIdr
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenHistory: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +102,8 @@ fun ProfileScreen(
                 onEdit = viewModel::startEditing,
                 onNoLinkedin = { viewModel.showMessage("Add your LinkedIn link in Edit Profile") },
                 onBalanceAction = viewModel::openBalanceDialog,
+                onOpenBalance = onOpenBalance,
+                onOpenHistory = onOpenHistory,
                 onSetting = viewModel::openSettingDialog,
                 onLogout = viewModel::requestLogout
             )
@@ -135,6 +140,8 @@ private fun ProfileContent(
     onEdit: () -> Unit,
     onNoLinkedin: () -> Unit,
     onBalanceAction: (BalanceAction) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenHistory: () -> Unit,
     onSetting: (SettingDialog) -> Unit,
     onLogout: () -> Unit
 ) {
@@ -189,7 +196,9 @@ private fun ProfileContent(
                 }
             }
             Spacer(Modifier.height(48.dp))
+            // Tapping the card opens the Balance page with the transaction history.
             Surface(
+                onClick = onOpenBalance,
                 modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = SosTeal,
@@ -207,6 +216,7 @@ private fun ProfileContent(
             }
             Spacer(Modifier.height(40.dp))
             Column(modifier = Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingRow(Icons.Outlined.History, "History", null, onOpenHistory)
                 SettingRow(Icons.Outlined.Language, "Language", language.label) { onSetting(SettingDialog.Language) }
                 SettingRow(Icons.Outlined.PhoneAndroid, "Display", if (darkMode) "Dark mode" else "Light mode") { onSetting(SettingDialog.Display) }
                 SettingRow(Icons.AutoMirrored.Outlined.Logout, "Logout", null, onLogout)

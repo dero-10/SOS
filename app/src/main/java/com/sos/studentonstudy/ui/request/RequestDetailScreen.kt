@@ -45,7 +45,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sos.studentonstudy.data.local.AnswerStatus
 import com.sos.studentonstudy.data.local.EstimatedTime
+import com.sos.studentonstudy.data.local.RequestStatus
 import com.sos.studentonstudy.data.local.ReplyWithAuthor
 import com.sos.studentonstudy.data.local.RequestWithMeta
 import com.sos.studentonstudy.data.local.tagList
@@ -63,7 +65,12 @@ import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.sos.studentonstudy.ui.SosButton
+import com.sos.studentonstudy.ui.SosMuted
+import com.sos.studentonstudy.ui.SosSuccess
 import com.sos.studentonstudy.ui.TagChip
+import com.sos.studentonstudy.ui.answer.AnswerCard
+import com.sos.studentonstudy.ui.answer.StatusBadge
 import com.sos.studentonstudy.ui.VerifiedBadge
 import com.sos.studentonstudy.ui.formatDate
 import com.sos.studentonstudy.ui.formatIdr
@@ -78,6 +85,10 @@ import com.sos.studentonstudy.ui.rememberAttachmentPicker
 fun RequestDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onAnswer: (Long) -> Unit,
+    onReviewAnswer: (Long) -> Unit,
+    onReviseAnswer: (Long) -> Unit,
+    onAnswerAccepted: (Long) -> Unit,
     viewModel: RequestDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,7 +100,9 @@ fun RequestDetailScreen(
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         if (state.isOwn && item != null) {
-            OwnRequestHeader(onBack = onBack, onEdit = if (item.request.helperId == null) ({ onEdit(item.request.id) }) else null)
+            // A closed request can no longer be edited: its budget was paid to the helper.
+            val editable = item.request.helperId == null && item.request.status == RequestStatus.OPEN
+            OwnRequestHeader(onBack = onBack, onEdit = if (editable) ({ onEdit(item.request.id) }) else null)
         } else {
             BackTopBar(title = "", onBack = onBack)
         }
@@ -105,6 +118,37 @@ fun RequestDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { RequestDetailCard(item, showAuthor = !state.isOwn) }
+            // Answers only exist for public online requests (not for requests sent privately to a helper).
+            if (item.request.helperId == null) {
+                if (!state.answersOnline) {
+                    item { Text("Answers need an internet connection", color = SosMuted, fontSize = 14.sp) }
+                } else if (state.isOwn) {
+                    item { Text("Answers (${state.answers.size})", color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+                    if (state.answers.isEmpty()) {
+                        item { Text("No answers yet.", color = SosText.copy(alpha = .6f), fontSize = 14.sp) }
+                    }
+                    items(state.answers, key = { "answer-${it.id}" }) { answer ->
+                        AnswerCard(answer, onClick = { onReviewAnswer(answer.id) })
+                    }
+                } else {
+                    val mine = state.myAnswer
+                    if (mine != null) {
+                        item { Text("Your answer", color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+                        item {
+                            AnswerCard(
+                                mine,
+                                onClick = when (mine.status) {
+                                    AnswerStatus.REVISION -> ({ onReviseAnswer(mine.id) })
+                                    AnswerStatus.ACCEPTED -> ({ onAnswerAccepted(mine.id) })
+                                    else -> null
+                                }
+                            )
+                        }
+                    } else if (item.request.status == RequestStatus.OPEN && item.request.remoteId != null) {
+                        item { SosButton(text = "Answer this request", onClick = { onAnswer(item.request.id) }, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+            }
             item { Text("Replies (${state.replies.size})", color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
             if (state.replies.isEmpty()) {
                 item { Text("No replies yet.", color = SosText.copy(alpha = .6f), fontSize = 14.sp) }
@@ -166,6 +210,10 @@ private fun RequestDetailCard(item: RequestWithMeta, showAuthor: Boolean) {
                 Spacer(Modifier.height(12.dp))
             }
             Text(request.title, color = SosText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            if (request.status == RequestStatus.DONE) {
+                Spacer(Modifier.height(6.dp))
+                StatusBadge("Answered", SosSuccess)
+            }
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 request.tagList().firstOrNull()?.let { MetaItem(Icons.Outlined.Category, it) }
