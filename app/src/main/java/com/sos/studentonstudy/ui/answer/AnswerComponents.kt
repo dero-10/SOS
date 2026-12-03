@@ -76,12 +76,14 @@ internal fun RatingStars(rating: Int, modifier: Modifier = Modifier, size: Dp = 
 @Composable
 internal fun AnswerCard(answer: AnswerEntity, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     SosCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+        // Accounts made in the Supabase dashboard may have no name yet.
+        val helperName = answer.helperName.ifBlank { "Helper" }
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InitialAvatar(answer.helperName, 32.dp)
+                InitialAvatar(helperName, 32.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(answer.helperName, color = SosText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(helperName, color = SosText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(formatAgo(answer.updatedAt), color = SosMuted, fontSize = 12.sp)
                 }
                 val (label, color) = answerStatusLabel(answer.status)
