@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.sos.studentonstudy.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,8 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.ui.EmptyState
+import com.sos.studentonstudy.ui.LoadErrorBanner
 import com.sos.studentonstudy.ui.InitialAvatar
 import com.sos.studentonstudy.ui.SectionTitle
 import com.sos.studentonstudy.ui.SosButton
@@ -33,7 +33,7 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosTeal
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.StatBox
 import com.sos.studentonstudy.ui.formatIdr
 import com.sos.studentonstudy.ui.request.RequestCard
@@ -44,7 +44,7 @@ fun DashboardScreen(
     onAddRequest: () -> Unit,
     onOpenRequest: (Long) -> Unit,
     onSeeAll: () -> Unit,
-    viewModel: DashboardViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -82,6 +82,9 @@ fun DashboardScreen(
                 SectionTitle("Recent Requests", modifier = Modifier.weight(1f))
                 TextButton(onClick = onSeeAll) { Text("See all", color = SosPurple, fontWeight = FontWeight.SemiBold) }
             }
+        }
+        if (state.loadFailed) {
+            item { LoadErrorBanner(onRetry = viewModel::retry) }
         }
         when {
             state.loading -> item {

@@ -24,7 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import com.sos.studentonstudy.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.ChatMessageEntity
 import com.sos.studentonstudy.ui.AttachmentChip
 import com.sos.studentonstudy.ui.EmptyState
@@ -45,16 +44,17 @@ import com.sos.studentonstudy.ui.PersonAvatar
 import com.sos.studentonstudy.ui.SosBackground
 import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
+import com.sos.studentonstudy.ui.SosSurface
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.rememberAttachmentPicker
 
 /** Chat detail from Figma: helper header, message bubbles pinned to the bottom, and the message bar. */
 @Composable
 fun ChatDetailScreen(
     onBack: () -> Unit,
-    viewModel: ChatDetailViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ChatDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pickFile = rememberAttachmentPicker { viewModel.onAttachmentChange(it.name) }
@@ -110,7 +110,7 @@ private fun MessageBubble(message: ChatMessageEntity) {
         Column(
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .background(if (message.fromMe) SosBackground else Color.White, RoundedCornerShape(20.dp))
+                .background(if (message.fromMe) SosBackground else SosSurface, RoundedCornerShape(20.dp))
                 .border(1.dp, SosStroke, RoundedCornerShape(20.dp))
                 .padding(16.dp)
         ) {

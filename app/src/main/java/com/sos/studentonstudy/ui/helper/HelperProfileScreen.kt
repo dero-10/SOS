@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.sos.studentonstudy.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.HelpHistoryEntity
 import com.sos.studentonstudy.data.local.HelperEntity
 import com.sos.studentonstudy.data.local.skillList
@@ -47,7 +46,7 @@ import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStar
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.StatBox
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.formatAgo
@@ -57,7 +56,7 @@ import com.sos.studentonstudy.ui.formatAgo
 fun HelperProfileScreen(
     onBack: () -> Unit,
     onChatHelper: (Long) -> Unit,
-    viewModel: HelperProfileViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: HelperProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val helper = state.helper

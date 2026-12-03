@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.chat
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.ChatPreview
@@ -18,7 +20,8 @@ data class ChatListUiState(
     val loading: Boolean = true
 )
 
-class ChatListViewModel(repository: ChatRepository) : ViewModel() {
+@HiltViewModel
+class ChatListViewModel @Inject constructor(repository: ChatRepository) : ViewModel() {
     private val query = MutableStateFlow("")
 
     val uiState: StateFlow<ChatListUiState> = combine(repository.previews, query) { previews, query ->

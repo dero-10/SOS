@@ -38,7 +38,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import com.sos.studentonstudy.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -57,7 +57,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.sos.studentonstudy.data.local.EstimatedTime
 import com.sos.studentonstudy.data.local.RequestTags
@@ -71,7 +70,7 @@ import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosStroke
 import com.sos.studentonstudy.ui.SosText
 import com.sos.studentonstudy.ui.SosTextField
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.formatDate
 import com.sos.studentonstudy.ui.formatIdr
@@ -83,7 +82,7 @@ import com.sos.studentonstudy.ui.rememberAttachmentPicker
 fun RequestFormScreen(
     onDone: () -> Unit,
     onSent: (Long) -> Unit,
-    viewModel: RequestFormViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: RequestFormViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -248,9 +247,13 @@ fun RequestFormScreen(
             state.budgetError?.let { FieldError(it) }
             Spacer(Modifier.height(24.dp))
         }
+        state.formError?.let {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp)) { FieldError(it) }
+        }
         SosButton(
             text = if (state.isEdit) "Save" else "Send",
             onClick = viewModel::save,
+            loading = state.saving,
             modifier = Modifier.padding(horizontal = 40.dp, vertical = 20.dp)
         )
     }

@@ -1,5 +1,7 @@
 package com.sos.studentonstudy.ui.explore
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sos.studentonstudy.data.local.HelperEntity
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 
 enum class ExploreTab(val label: String) { Request("Request"), Helper("Helper") }
@@ -28,7 +31,9 @@ data class ExploreUiState(
     val helperSort: HelperSort = HelperSort.Recommended,
     val requests: List<RequestWithMeta> = emptyList(),
     val helpers: List<HelperEntity> = emptyList(),
-    val loading: Boolean = true
+    val loading: Boolean = true,
+    /** True when the online feed could not be fetched; the list then shows the last saved copy. */
+    val loadFailed: Boolean = false
 )
 
 private data class ExploreFilters(
@@ -39,7 +44,23 @@ private data class ExploreFilters(
     val helperSort: HelperSort
 )
 
-class ExploreViewModel(requestRepository: RequestRepository, helperRepository: HelperRepository) : ViewModel() {
+@HiltViewModel
+class ExploreViewModel @Inject constructor(
+    private val requestRepository: RequestRepository,
+    helperRepository: HelperRepository
+) : ViewModel() {
+    private val loadFailed = MutableStateFlow(false)
+
+    init {
+        // Online: fetch the latest feed each time Explore opens (no-op offline).
+        retry()
+    }
+
+    /** Fetches the feed again; called on open and by the Retry button. */
+    fun retry() {
+        viewModelScope.launch { loadFailed.value = !requestRepository.refresh() }
+    }
+
     private val tab = MutableStateFlow(ExploreTab.Request)
     private val query = MutableStateFlow("")
     private val tag = MutableStateFlow<String?>(null)
@@ -50,7 +71,7 @@ class ExploreViewModel(requestRepository: RequestRepository, helperRepository: H
         ExploreFilters(tab, query, tag, sort, helperSort)
     }
 
-    val uiState: StateFlow<ExploreUiState> = combine(requestRepository.feed, helperRepository.helpers, filters) { requests, helpers, f ->
+    val uiState: StateFlow<ExploreUiState> = combine(requestRepository.feed, helperRepository.helpers, filters, loadFailed) { requests, helpers, f, failed ->
         val needle = f.query.trim()
         val visibleRequests = requests
             .filter { f.tag == null || f.tag in it.request.tagList() }
@@ -79,7 +100,7 @@ class ExploreViewModel(requestRepository: RequestRepository, helperRepository: H
                     HelperSort.Helps -> list.sortedByDescending { it.helps }
                 }
             }
-        ExploreUiState(f.tab, f.query, f.tag, f.sort, f.helperSort, visibleRequests, visibleHelpers, loading = false)
+        ExploreUiState(f.tab, f.query, f.tag, f.sort, f.helperSort, visibleRequests, visibleHelpers, loading = false, loadFailed = failed)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExploreUiState())
 
     fun setTab(value: ExploreTab) { tab.value = value }

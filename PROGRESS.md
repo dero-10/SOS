@@ -1,7 +1,7 @@
 # SOS — Student on Study: Progress & Rubric Tracker
 
 > Handoff file for humans and AI assistants. Read this first before changing the project.
-> Last updated: 2026-10-22
+> Last updated: 2026-12-03
 
 ## What the app is
 
@@ -25,7 +25,8 @@ SOS is a peer-help marketplace for students: a student posts a **help request** 
 | Request (Fahri) | Request detail (own, teal header) | `ui/request/RequestDetailScreen.kt` |
 | Profile page (Clift) | Profile | `ui/profile/ProfileScreen.kt` |
 
-- Bottom nav in Figma: Home, Explore, Chat, Recent, Profile (icons black, selected purple). There is **no Figma frame for Home or Recent**; Home is the rubric dashboard and Recent is our own interpretation (activity timeline).
+- Bottom nav in Figma: Home, Explore, Chat, Profile, **4 tabs** (icons black, selected purple). The app has a fifth tab, **Recent**, which is not in Figma; it is our own addition (activity timeline). There is no Figma frame for Home; Home is the rubric dashboard.
+- The Profile frame has a **History** row that the app does not have yet (it needs a transaction-history table).
 - Design tokens are in [`ui/SosTheme.kt`](app/src/main/java/com/sos/studentonstudy/ui/SosTheme.kt): purple `#4F46E5`, background `#F4F4F4`, card `#F7F7F7` + shadow, teal chips `#D4E7E8`, field gray `#EEEDEB`, urgent red. The app uses **Inter** like the Figma (Regular/Medium/SemiBold/Bold in `res/font`, wired in `SosTheme.kt`; SIL OFL license in `third_party/inter/`). Text built on `BasicTextField` must set `fontFamily = Inter` itself.
 - Deliberate deviations from the PNGs: the search bar at the top of the helper profile and request detail is left out (it would be a dead control), and the request detail shows the deadline ("Due …") because the form collects one.
 
@@ -86,7 +87,7 @@ app/src/main/java/com/sos/studentonstudy/
 - Kotlin 2.2.10, AGP 8.13.2, Gradle 8.13, JDK toolchain 21, compileSdk/targetSdk 34, minSdk 24
 - Compose BOM 2024.04.01 (Material 3), Navigation Compose 2.8.5, Lifecycle 2.8.7
 - Room 2.7.2 via KSP 2.2.10-2.0.2 (Room 2.6.x fails under KSP2 with "unexpected jvm signature V" — don't downgrade)
-- DB uses `fallbackToDestructiveMigration`: **every schema bump (now v4) wipes local data and re-seeds**. Add real migrations before shipping. After a wipe the saved session may point at a user id that no longer exists; clear app data (or log out first) if the profile looks empty.
+- Room schema is exported to `app/schemas/` (baseline v4). Versions 1-3 (dev builds) still fall back to a wipe; from v4 on, every schema change needs a `Migration` in `data/local/Migrations.kt`.
 
 ## Build & run
 
@@ -105,9 +106,44 @@ On this machine Gradle fails with `Unable to establish loopback connection` when
 - 2026-10-07 — Committed in 7 commits and pushed to https://github.com/dero-10/SOS (main).
 - 2026-10-22 — Built the rest of the Figma export in 8 commits: data layer + seed, 5-tab bar, Helper tab + profile, request detail + replies, chat list/detail + Chat Helper flow, Recent, Profile polish (LinkedIn, balance dialogs), request images. Checked on the emulator: all tabs, helper profile, Chat Helper → Send → chat bubble, own/other request detail, posting a reply, Buy Credits. Not yet exercised on the emulator: image attachment picking, Withdraw, edit/delete after the detail-screen change, LinkedIn edit field, rotation on the new screens. Not pushed.
 - 2026-10-22 — Added the Inter font (v4.1 static TTFs from the official rsms/inter release) and applied it in the theme; confirmed on the emulator.
+- 2026-11-26 — Online steps 3–4 tested against the live Supabase project (Singapore, free tier): login, request CRUD, image upload to Storage, and a request posted from a phone showing up on the emulator. Login first failed with `permission denied for table profiles`, because new Supabase projects no longer grant table privileges to `authenticated`; fixed with a GRANT block in `schema.sql` (only the privileges each table needs, never `grant all`).
+
+## Week 12 additions
+
+- **Dark mode** — Profile → Display. Surface colours in `SosTheme.kt` are now theme-aware (`SosBackground`, `SosText`, ... read a `CompositionLocal`); preference saved in `data/AppSettings.kt`.
+- **Bahasa Indonesia** — Profile → Language. `ui/Strings.kt` holds the English→Indonesian dictionary; screens import its `Text` wrapper instead of Material's, so fixed UI strings translate automatically (user content and untranslated strings stay English).
+- **Image cleanup** — `data/RequestImageFiles.kt` deletes a request's picture when the request is deleted or its picture replaced, and sweeps orphaned files at app start.
+- **Migrations** — see Tech stack above.
+
+## Online migration (Supabase)
+
+Goal: online-only app. Approach: **remote first, Room as cache** — each repository talks to Supabase and writes the result into Room, so ViewModels and screens keep reading the same Room Flows. Without keys in `local.properties` the app stays offline (see README).
+
+| Step | Status | Where |
+|---|---|---|
+| 1. SDK + config: supabase-kt 3.1.4 (Auth, Postgrest), Ktor OkHttp, INTERNET permission, keys → BuildConfig | ✅ | `app/build.gradle.kts`, `data/remote/Supabase.kt` |
+| 2. Server schema: profiles (helpers are profiles with `is_helper`), requests, replies, messages, reviews, `helper_stats` view, `adjust_balance` RPC, RLS on every table, storage bucket `request-images`, realtime on messages, table GRANTs for `authenticated` | ✅ run on the live project | `supabase/schema.sql` |
+| 3. Auth + Profile online: sign-in/sign-up via Supabase, profile cached in Room (`users.remoteId`, Room v5 + `MIGRATION_4_5`), profile edit and balance via server, session dropped when the Supabase session is gone | ✅ tested live 2026-11-26 | `data/repository/AuthRepository.kt` |
+| 4. Requests CRUD online: create/edit/delete go to Supabase first, feed (newest 100) + own requests mirrored into Room (`requests.remoteId`) on login, app start and when Home/Explore open; authors cached as `users` rows; pictures uploaded to the `request-images` bucket and shown from their public URL (Coil); save/delete errors shown on the form | ✅ tested live 2026-11-26 | `RequestRepository`, `data/remote/RequestDtos.kt` |
+| 5. Helpers from `profiles` + `helper_stats` instead of seed | ⬜ | `HelperRepository` |
+| 6. Replies online | ⬜ | `ReplyRepository` |
+| 7. Chat online + Realtime (`messages`, sender/receiver) | ⬜ | `ChatRepository` |
+| 8. Push notifications (FCM), reviews UI, request status flow | ⬜ | |
+| 9. Real payments (Midtrans/Xendit) instead of simulated balance | ⬜ | |
+
+Notes:
+- Supabase 3.2+ pulls Lifecycle 2.9 (needs compileSdk 35); 3.1.4 matches the current Lifecycle 2.8.7 / compileSdk 34.
+- Supabase returns one "invalid credentials" error for unknown email and wrong password, so online login shows "Incorrect email or password".
+- Room local ids (Long) stay; `remoteId` maps to the Supabase id (uuid for users, bigint for requests). Steps 5–7 add the same column to the other tables. Both columns are in `MIGRATION_4_5`.
+- Online mode seeds only the helpers; seeded users/requests/chats are hidden from the feed (`remoteId IS NULL`).
+- Still local while online: requests sent privately to a helper ("Chat Helper") and replies, because helpers and chat are not on the server yet (steps 5–7).
+- No pull-to-refresh or realtime for requests yet; the feed refreshes when Home or Explore opens.
 
 ## Still open
 
-- [ ] Language and Display rows only list what exists today (English, Light mode); Bahasa Indonesia and Dark mode are shown as "Coming soon" (dark mode would need the colour constants in `SosTheme.kt` to become theme-aware).
-- [ ] Deleted/replaced request images stay in app storage (`files/request_images`).
-- [ ] Real Room migrations (see Tech stack).
+- [ ] Emulator testing of: image picking, Withdraw, edit/delete request, LinkedIn field, rotation on new screens, and a visual pass over dark mode.
+- [ ] Some dynamic strings (e.g. dates, helper-specific text) are not translated to Indonesian.
+- [ ] UAS required: release on **Play Store Internal Testing** (Play Console account, keystore + release signing, `bundleRelease`, lecturer added as tester).
+- [ ] Merge the `pertemuan-13` work into `main` (PR #1), since `main` is what the lecturer opens first.
+- [ ] Profile → History row from Figma.
+- [ ] Known limits while online: helpers, replies, chat, reviews and request status are still local; chat is one-way (`fromMe` is always true); no "choose helper" flow, so `requests.helper_id` stays empty and reviews cannot be made; `adjust_balance` accepts a positive delta from the client (free top-up); no UI to become a helper; non-image attachments keep only the file name.

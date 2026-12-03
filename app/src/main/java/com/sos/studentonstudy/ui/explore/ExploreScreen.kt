@@ -27,7 +27,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import com.sos.studentonstudy.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,14 +40,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sos.studentonstudy.data.local.RequestTags
 import com.sos.studentonstudy.ui.EmptyState
+import com.sos.studentonstudy.ui.LoadErrorBanner
 import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSearchBar
 import com.sos.studentonstudy.ui.SosText
-import com.sos.studentonstudy.ui.SosViewModelFactory
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.sos.studentonstudy.ui.TagChip
 import com.sos.studentonstudy.ui.helper.HelperCard
 import com.sos.studentonstudy.ui.request.RequestCard
@@ -57,7 +57,7 @@ fun ExploreScreen(
     onAddRequest: () -> Unit,
     onOpenRequest: (Long) -> Unit,
     onOpenHelper: (Long) -> Unit,
-    viewModel: ExploreViewModel = viewModel(factory = SosViewModelFactory)
+    viewModel: ExploreViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -130,6 +130,9 @@ fun ExploreScreen(
                         TagChip(tag, onRemove = { viewModel.setTag(null) })
                     }
                 }
+            }
+            if (state.loadFailed && state.tab == ExploreTab.Request) {
+                item { LoadErrorBanner(onRetry = viewModel::retry) }
             }
             when {
                 state.loading -> item {
