@@ -374,5 +374,7 @@ private val INDONESIAN = mapOf(
     "Total Earnings" to "Total Pendapatan",
     "Success Rate" to "Tingkat Keberhasilan",
     "Expertise" to "Keahlian",
-    "Something went wrong. Check your connection and try again" to "Terjadi kesalahan. Periksa koneksi Anda dan coba lagi"
+    "Something went wrong. Check your connection and try again" to "Terjadi kesalahan. Periksa koneksi Anda dan coba lagi",
+    "Couldn't load the latest data. Check your connection." to "Data terbaru gagal dimuat. Periksa koneksi Anda.",
+    "Retry" to "Coba lagi"
 )

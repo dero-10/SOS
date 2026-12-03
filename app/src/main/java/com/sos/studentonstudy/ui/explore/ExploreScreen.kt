@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sos.studentonstudy.data.local.RequestTags
 import com.sos.studentonstudy.ui.EmptyState
+import com.sos.studentonstudy.ui.LoadErrorBanner
 import com.sos.studentonstudy.ui.SosMuted
 import com.sos.studentonstudy.ui.SosPurple
 import com.sos.studentonstudy.ui.SosSearchBar
@@ -129,6 +130,9 @@ fun ExploreScreen(
                         TagChip(tag, onRemove = { viewModel.setTag(null) })
                     }
                 }
+            }
+            if (state.loadFailed && state.tab == ExploreTab.Request) {
+                item { LoadErrorBanner(onRetry = viewModel::retry) }
             }
             when {
                 state.loading -> item {

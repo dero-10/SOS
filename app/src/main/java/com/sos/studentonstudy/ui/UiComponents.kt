@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.rounded.Close
@@ -388,6 +389,19 @@ internal fun StatBox(value: String, label: String, modifier: Modifier = Modifier
         Column(modifier = Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, color = SosPurple, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(label, color = SosText, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Shown above a list when the online data could not be fetched; the list below is the last saved copy. */
+@Composable
+internal fun LoadErrorBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = SosError.copy(alpha = 0.1f)) {
+        Row(modifier = Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = SosError, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Couldn't load the latest data. Check your connection.", color = SosText, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text("Retry", color = SosPurple, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

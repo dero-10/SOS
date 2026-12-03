@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sos.studentonstudy.data.local.HelperEntity
 import com.sos.studentonstudy.data.local.skillList
 import com.sos.studentonstudy.ui.EmptyState
+import com.sos.studentonstudy.ui.LoadErrorBanner
 import com.sos.studentonstudy.ui.PersonAvatar
 import com.sos.studentonstudy.ui.SosCard
 import com.sos.studentonstudy.ui.SosMuted
@@ -67,6 +68,9 @@ fun DashboardScreen(
         contentPadding = PaddingValues(top = 28.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (state.loadFailed) {
+            item { LoadErrorBanner(onRetry = viewModel::retry, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+        }
         item { NeedHelpCard(onAddRequest, Modifier.padding(horizontal = ScreenPadding)) }
         item { HomeSectionTitle("Top Helpers", Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp)) }
         item {
