@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -103,7 +102,7 @@ fun AnswerAcceptedScreen(
             }
             Spacer(Modifier.height(24.dp))
             SosButton(text = "View Wallet", onClick = onViewWallet, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth().height(52.dp), shape = CircleShape) {
                 Text("Back to Home", color = SosPurple, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(24.dp))

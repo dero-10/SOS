@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,8 +77,9 @@ fun ReviewAnswerScreen(onBack: () -> Unit, viewModel: ReviewAnswerViewModel = hi
                     OutlinedButton(
                         onClick = viewModel::requestRevision,
                         enabled = !state.busy,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        // Same size and shape as SosButton next to it.
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = CircleShape
                     ) {
                         Text("Request Revision", color = SosPurple, fontWeight = FontWeight.SemiBold)
                     }
