@@ -190,5 +190,7 @@ private val INDONESIAN = mapOf(
     "Could not save your profile. Check your connection and try again" to "Profil tidak dapat disimpan. Periksa koneksi Anda dan coba lagi",
     "Could not update your balance. Check your connection and try again" to "Saldo tidak dapat diperbarui. Periksa koneksi Anda dan coba lagi",
     "Could not save your request. Check your connection and try again" to "Request tidak dapat disimpan. Periksa koneksi Anda dan coba lagi",
-    "Could not delete your request. Check your connection and try again" to "Request tidak dapat dihapus. Periksa koneksi Anda dan coba lagi"
+    "Could not delete your request. Check your connection and try again" to "Request tidak dapat dihapus. Periksa koneksi Anda dan coba lagi",
+    "Couldn't load the latest data. Check your connection." to "Data terbaru gagal dimuat. Periksa koneksi Anda.",
+    "Retry" to "Coba lagi"
 )

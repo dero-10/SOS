@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sos.studentonstudy.ui.EmptyState
+import com.sos.studentonstudy.ui.LoadErrorBanner
 import com.sos.studentonstudy.ui.InitialAvatar
 import com.sos.studentonstudy.ui.SectionTitle
 import com.sos.studentonstudy.ui.SosButton
@@ -81,6 +82,9 @@ fun DashboardScreen(
                 SectionTitle("Recent Requests", modifier = Modifier.weight(1f))
                 TextButton(onClick = onSeeAll) { Text("See all", color = SosPurple, fontWeight = FontWeight.SemiBold) }
             }
+        }
+        if (state.loadFailed) {
+            item { LoadErrorBanner(onRetry = viewModel::retry) }
         }
         when {
             state.loading -> item {
