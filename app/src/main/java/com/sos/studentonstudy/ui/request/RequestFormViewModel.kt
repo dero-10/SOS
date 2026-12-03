@@ -148,12 +148,12 @@ class RequestFormViewModel @Inject constructor(
                 helperId != null -> null
                 state.title.isBlank() -> "Title is required"
                 state.title.trim().length < 5 -> "Title must be at least 5 characters"
-                else -> null
+                else -> ContentFilter.findBlockedWord(state.title)?.let { notAllowed(it) }
             }
             val detailsError = when {
                 state.details.isBlank() -> "Request details are required"
                 state.details.trim().length < 10 -> "Describe your request in at least 10 characters"
-                else -> null
+                else -> ContentFilter.findBlockedWord(state.details)?.let { notAllowed(it) }
             }
             val deadlineError = if (state.deadline == null) "Choose a deadline" else null
             val tagsError = if (helperId == null && state.tags.isEmpty()) "Pick at least one tag" else null
@@ -195,6 +195,8 @@ class RequestFormViewModel @Inject constructor(
             }
         }
     }
+
+    private fun notAllowed(word: String) = "\"$word\" is not allowed. SOS is for study help only"
 
     fun confirmDelete() {
         val request = original ?: return

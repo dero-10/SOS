@@ -75,6 +75,36 @@ create index if not exists requests_user_idx on public.requests (user_id);
 create index if not exists requests_helper_idx on public.requests (helper_id);
 create index if not exists requests_feed_idx on public.requests (created_at desc) where helper_id is null;
 
+-- Keeps requests about study help. Same word list as ContentFilter.kt in the app; this copy stops
+-- anyone who writes to the API directly. Whole words only, so "judi" is caught but "judicial" is not.
+create or replace function public.check_request_content()
+returns trigger language plpgsql set search_path = public as $$
+declare
+    word text;
+begin
+    foreach word in array array[
+        'joki', 'bocoran soal', 'kunci jawaban ujian', 'gantikan ujian', 'kerjakan ujian',
+        'judi', 'slot gacor', 'togel', 'taruhan', 'casino',
+        'narkoba', 'sabu', 'bokep', 'porn',
+        'bangsat', 'kontol', 'memek', 'fuck', 'shit'
+    ] loop
+        if new.title ~* ('(^|[^[:alnum:]])' || word || '([^[:alnum:]]|$)')
+           or new.details ~* ('(^|[^[:alnum:]])' || word || '([^[:alnum:]]|$)') then
+            raise exception '"%" is not allowed. SOS is for study help only', word
+                using errcode = 'check_violation';
+        end if;
+    end loop;
+    return new;
+end;
+$$;
+
+revoke all on function public.check_request_content() from public, anon, authenticated;
+
+drop trigger if exists requests_content_check on public.requests;
+create trigger requests_content_check
+    before insert or update of title, details on public.requests
+    for each row execute function public.check_request_content();
+
 -- ---------------------------------------------------------------------------
 -- Replies on a request
 -- ---------------------------------------------------------------------------
