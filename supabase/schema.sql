@@ -120,6 +120,9 @@ create table if not exists public.reviews (
     created_at   timestamptz not null default now(),
     unique (request_id, reviewer_id)
 );
+-- For projects whose reviews table was created before title/tags existed.
+alter table public.reviews add column if not exists title text not null default '';
+alter table public.reviews add column if not exists tags  text[] not null default '{}';
 create index if not exists reviews_helper_idx on public.reviews (helper_id);
 
 -- Helper stats computed from real data instead of stored numbers.
