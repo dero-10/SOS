@@ -62,4 +62,16 @@ class ExploreViewModelTest {
             assertEquals("New request", expectMostRecentItem().requests.single().request.title)
         }
     }
+
+    @Test fun `failed refresh shows error and retry clears it`() = runTest {
+        val repo = FakeRequestRepository().apply { refreshResult = false }
+        val viewModel = vm(repo)
+        viewModel.uiState.test {
+            assertTrue(expectMostRecentItem().loadFailed)
+            repo.refreshResult = true
+            viewModel.retry()
+            assertFalse(expectMostRecentItem().loadFailed)
+            assertEquals(2, repo.refreshCalls)
+        }
+    }
 }
