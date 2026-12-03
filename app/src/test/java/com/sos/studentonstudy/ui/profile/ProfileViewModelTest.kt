@@ -1,6 +1,7 @@
 package com.sos.studentonstudy.ui.profile
 
 import com.sos.studentonstudy.data.local.UserEntity
+import com.sos.studentonstudy.testutil.FakeAnswerRepository
 import com.sos.studentonstudy.testutil.FakeAppSettings
 import com.sos.studentonstudy.testutil.FakeAuthRepository
 import com.sos.studentonstudy.testutil.MainDispatcherRule
@@ -27,7 +28,7 @@ class ProfileViewModelTest {
     /** Builds the ViewModel and keeps uiState subscribed (it uses WhileSubscribed). */
     private fun TestScope.vm(user: UserEntity?): ProfileViewModel {
         val auth = FakeAuthRepository().apply { this.user.value = user }
-        val vm = ProfileViewModel(auth, settings)
+        val vm = ProfileViewModel(auth, settings, FakeAnswerRepository())
         backgroundScope.launch(mainRule.dispatcher) { vm.uiState.collect {} }
         return vm
     }
