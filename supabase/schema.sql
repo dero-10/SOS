@@ -120,9 +120,60 @@ where p.is_helper
 group by p.id;
 
 -- ---------------------------------------------------------------------------
--- Balance changes go through this function only (clients cannot write `balance` directly).
+-- Answers (Figma "Answer flow"): a helper answers a public request, the requester
+-- rates it and either accepts it (the bounty goes to the helper) or asks for a revision.
+--   submitted --(request_revision)--> revision --(helper resubmits)--> submitted
+--   submitted --(accept_answer)--> accepted   (the request becomes 'done')
+-- ---------------------------------------------------------------------------
+create table if not exists public.answers (
+    id               bigint generated always as identity primary key,
+    request_id       bigint not null references public.requests (id) on delete cascade,
+    helper_id        uuid not null references public.profiles (id) on delete cascade,
+    content          text not null check (char_length(content) between 10 and 2000),
+    attachment_name  text,
+    status           text not null default 'submitted' check (status in ('submitted', 'revision', 'accepted')),
+    revision_note    text,
+    rating           smallint check (rating between 1 and 5),
+    review_note      text,
+    created_at       timestamptz not null default now(),
+    updated_at       timestamptz not null default now(),
+    unique (request_id, helper_id)   -- one answer per helper per request
+);
+create index if not exists answers_request_idx on public.answers (request_id);
+create index if not exists answers_helper_idx on public.answers (helper_id);
+
+create or replace function public.touch_answer()
+returns trigger language plpgsql as $$
+begin
+    new.updated_at := now();
+    return new;
+end;
+$$;
+drop trigger if exists answers_touch on public.answers;
+create trigger answers_touch before update on public.answers
+    for each row execute function public.touch_answer();
+
+-- ---------------------------------------------------------------------------
+-- Transactions: every balance change, shown on the Balance screen.
+-- Only the functions below write here; clients can only read their own rows.
+-- request_id has no foreign key so the history stays after a request is deleted.
+-- ---------------------------------------------------------------------------
+create table if not exists public.transactions (
+    id           bigint generated always as identity primary key,
+    user_id      uuid not null references public.profiles (id) on delete cascade,
+    amount       bigint not null,   -- positive = money in, negative = money out
+    kind         text not null check (kind in
+                     ('top_up', 'withdraw', 'bounty_posted', 'bounty_refunded', 'bounty_paid', 'answer_reward')),
+    description  text not null default '',
+    request_id   bigint,
+    created_at   timestamptz not null default now()
+);
+create index if not exists transactions_user_idx on public.transactions (user_id, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- Balance changes go through these functions only (clients cannot write `balance` directly).
 -- Top up / withdraw are still simulated: there is no payment gateway yet.
--- Returns the new balance, or null when the balance would go below zero.
+-- adjust_balance returns the new balance, or null when the balance would go below zero.
 -- ---------------------------------------------------------------------------
 create or replace function public.adjust_balance(delta bigint)
 returns bigint language plpgsql security definer set search_path = public as $$
@@ -133,11 +184,169 @@ begin
        set balance = balance + delta
      where id = auth.uid() and balance + delta >= 0
     returning balance into new_balance;
+    if new_balance is not null and delta <> 0 then
+        insert into public.transactions (user_id, amount, kind, description)
+        values (auth.uid(), delta,
+                case when delta > 0 then 'top_up' else 'withdraw' end,
+                case when delta > 0 then 'Bought credits' else 'Withdrawal' end);
+    end if;
     return new_balance;
 end;
 $$;
 revoke all on function public.adjust_balance(bigint) from public, anon;
 grant execute on function public.adjust_balance(bigint) to authenticated;
+
+-- Escrow: a request's budget is taken from the author's balance when it is posted, held
+-- while the request is open, paid to the helper by accept_answer, and refunded when an
+-- open request is deleted. `escrowed` is false for requests posted before this existed;
+-- for those, accept_answer charges the author at accept time instead.
+alter table public.requests add column if not exists escrowed boolean not null default false;
+
+create or replace function public.hold_bounty()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+    new.escrowed := false;   -- never trust the client's value
+    new.status := 'open';
+    if new.budget > 0 then
+        update public.profiles set balance = balance - new.budget
+         where id = new.user_id and balance >= new.budget;
+        if not found then
+            raise exception 'Your balance is too low for this budget' using errcode = 'P0001';
+        end if;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (new.user_id, -new.budget, 'bounty_posted', 'Bounty posted for "' || new.title || '"', new.id);
+        new.escrowed := true;
+    end if;
+    return new;
+end;
+$$;
+drop trigger if exists requests_hold_bounty on public.requests;
+create trigger requests_hold_bounty before insert on public.requests
+    for each row execute function public.hold_bounty();
+
+-- Editing the budget of an open, escrowed request takes or returns the difference.
+create or replace function public.adjust_bounty()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+    diff bigint := new.budget - old.budget;
+begin
+    if diff = 0 or not old.escrowed then
+        return new;
+    end if;
+    if old.status <> 'open' then
+        raise exception 'The budget cannot change after an answer was accepted' using errcode = 'P0001';
+    end if;
+    if diff > 0 then
+        update public.profiles set balance = balance - diff where id = old.user_id and balance >= diff;
+        if not found then
+            raise exception 'Your balance is too low for this budget' using errcode = 'P0001';
+        end if;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (old.user_id, -diff, 'bounty_posted', 'Budget raised for "' || new.title || '"', old.id);
+    else
+        update public.profiles set balance = balance - diff where id = old.user_id;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (old.user_id, -diff, 'bounty_refunded', 'Budget lowered for "' || new.title || '"', old.id);
+    end if;
+    return new;
+end;
+$$;
+drop trigger if exists requests_adjust_bounty on public.requests;
+create trigger requests_adjust_bounty before update of budget on public.requests
+    for each row execute function public.adjust_bounty();
+
+create or replace function public.refund_bounty()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+    -- The exists() check skips the refund when the whole account is being deleted.
+    if old.escrowed and old.status = 'open' and old.budget > 0
+       and exists (select 1 from public.profiles where id = old.user_id) then
+        update public.profiles set balance = balance + old.budget where id = old.user_id;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (old.user_id, old.budget, 'bounty_refunded', 'Refund for deleted "' || old.title || '"', old.id);
+    end if;
+    return old;
+end;
+$$;
+drop trigger if exists requests_refund_bounty on public.requests;
+create trigger requests_refund_bounty before delete on public.requests
+    for each row execute function public.refund_bounty();
+
+-- Requester accepts an answer: rate it, pay the helper, close the request. Returns the helper's id.
+create or replace function public.accept_answer(p_answer_id bigint, p_rating smallint, p_note text default '')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+    a public.answers;
+    q public.requests;
+begin
+    select * into a from public.answers where id = p_answer_id for update;
+    if not found then
+        raise exception 'Answer not found' using errcode = 'P0001';
+    end if;
+    select * into q from public.requests where id = a.request_id for update;
+    if q.user_id is distinct from auth.uid() then
+        raise exception 'Only the requester can accept an answer' using errcode = 'P0001';
+    end if;
+    if q.status <> 'open' then
+        raise exception 'This request already has an accepted answer' using errcode = 'P0001';
+    end if;
+    if a.status <> 'submitted' then
+        raise exception 'This answer is waiting for a revision' using errcode = 'P0001';
+    end if;
+    if p_rating is null or p_rating not between 1 and 5 then
+        raise exception 'The rating must be between 1 and 5' using errcode = 'P0001';
+    end if;
+
+    if not q.escrowed and q.budget > 0 then
+        update public.profiles set balance = balance - q.budget where id = q.user_id and balance >= q.budget;
+        if not found then
+            raise exception 'Your balance is too low to pay this bounty' using errcode = 'P0001';
+        end if;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (q.user_id, -q.budget, 'bounty_paid', 'Paid for "' || q.title || '"', q.id);
+    end if;
+    if q.budget > 0 then
+        update public.profiles set balance = balance + q.budget where id = a.helper_id;
+        insert into public.transactions (user_id, amount, kind, description, request_id)
+        values (a.helper_id, q.budget, 'answer_reward', 'Answer accepted for "' || q.title || '"', q.id);
+    end if;
+
+    update public.answers
+       set status = 'accepted', rating = p_rating, review_note = coalesce(p_note, '')
+     where id = a.id;
+    update public.requests set status = 'done' where id = q.id;
+    return a.helper_id;
+end;
+$$;
+revoke all on function public.accept_answer(bigint, smallint, text) from public, anon;
+grant execute on function public.accept_answer(bigint, smallint, text) to authenticated;
+
+-- Requester sends an answer back to its helper with a note.
+create or replace function public.request_revision(p_answer_id bigint, p_note text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+    a public.answers;
+    q public.requests;
+begin
+    select * into a from public.answers where id = p_answer_id for update;
+    if not found then
+        raise exception 'Answer not found' using errcode = 'P0001';
+    end if;
+    select * into q from public.requests where id = a.request_id;
+    if q.user_id is distinct from auth.uid() then
+        raise exception 'Only the requester can ask for a revision' using errcode = 'P0001';
+    end if;
+    if q.status <> 'open' or a.status <> 'submitted' then
+        raise exception 'This answer cannot be sent back now' using errcode = 'P0001';
+    end if;
+    if char_length(trim(coalesce(p_note, ''))) = 0 then
+        raise exception 'Tell the helper what to change' using errcode = 'P0001';
+    end if;
+    update public.answers set status = 'revision', revision_note = trim(p_note) where id = a.id;
+end;
+$$;
+revoke all on function public.request_revision(bigint, text) from public, anon;
+grant execute on function public.request_revision(bigint, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security
@@ -147,6 +356,8 @@ alter table public.requests enable row level security;
 alter table public.replies  enable row level security;
 alter table public.messages enable row level security;
 alter table public.reviews  enable row level security;
+alter table public.answers  enable row level security;
+alter table public.transactions enable row level security;
 
 -- Profiles: any signed-in user can read (needed for author names, helper list); only you can edit yours.
 drop policy if exists "profiles readable" on public.profiles;
@@ -201,6 +412,29 @@ create policy "reviews by requester" on public.reviews for insert to authenticat
                 and exists (select 1 from public.requests q
                             where q.id = reviews.request_id and q.user_id = auth.uid() and q.helper_id = reviews.helper_id));
 
+-- Answers: seen by their helper and by the request's author. A helper answers someone else's
+-- open public request, and may only edit an answer that was sent back for revision (and only to
+-- resubmit it). Accepting and asking for a revision go through the functions above.
+drop policy if exists "answers helper or requester" on public.answers;
+create policy "answers helper or requester" on public.answers for select to authenticated
+    using (helper_id = auth.uid()
+           or exists (select 1 from public.requests q where q.id = answers.request_id and q.user_id = auth.uid()));
+drop policy if exists "answers own insert" on public.answers;
+create policy "answers own insert" on public.answers for insert to authenticated
+    with check (helper_id = auth.uid() and status = 'submitted'
+                and exists (select 1 from public.requests q
+                            where q.id = answers.request_id and q.status = 'open'
+                              and q.helper_id is null and q.user_id <> auth.uid()));
+drop policy if exists "answers resubmit" on public.answers;
+create policy "answers resubmit" on public.answers for update to authenticated
+    using (helper_id = auth.uid() and status = 'revision')
+    with check (helper_id = auth.uid() and status = 'submitted');
+
+-- Transactions: read-only, your own.
+drop policy if exists "transactions own" on public.transactions;
+create policy "transactions own" on public.transactions for select to authenticated
+    using (user_id = auth.uid());
+
 -- ---------------------------------------------------------------------------
 -- Realtime for chat (the app subscribes to new messages)
 -- ---------------------------------------------------------------------------
@@ -219,10 +453,20 @@ end $$;
 grant select on public.profiles     to authenticated;
 grant select on public.helper_stats to authenticated;
 
-grant select, insert, update, delete on public.requests to authenticated;
+grant select, insert, delete         on public.requests to authenticated;
 grant select, insert, delete         on public.replies  to authenticated;
 grant select, insert                 on public.messages to authenticated;
 grant select, insert                 on public.reviews  to authenticated;
+grant select, insert                 on public.answers  to authenticated;
+grant select                         on public.transactions to authenticated;
+
+-- Column-level update grants: `status` and `escrowed` on requests, and the review fields on
+-- answers, are changed only by the functions above. The revoke removes an older full-table grant.
+revoke update on public.requests from authenticated;
+grant update (user_id, title, details, tags, estimated_time, deadline, budget, attachment_name, image_path)
+    on public.requests to authenticated;
+revoke update on public.answers from authenticated;
+grant update (content, attachment_name, status) on public.answers to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Storage: request pictures. Files are stored as <user id>/<file name>.
