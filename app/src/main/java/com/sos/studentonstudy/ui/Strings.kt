@@ -230,5 +230,6 @@ private val INDONESIAN = mapOf(
     "No transactions yet" to "Belum ada transaksi",
     "Top-ups, withdrawals and payments will show up here." to "Isi saldo, penarikan, dan pembayaran akan muncul di sini.",
     "Request posted" to "Request diposting", "Request refund" to "Pengembalian request",
-    "Paid for an answer" to "Bayar jawaban", "Answer reward" to "Hadiah jawaban", "Transaction" to "Transaksi"
+    "Paid for an answer" to "Bayar jawaban", "Answer reward" to "Hadiah jawaban", "Transaction" to "Transaksi",
+    "Requester" to "Peminta"
 )

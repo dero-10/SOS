@@ -219,9 +219,10 @@ class AnswerRepositoryImpl(
         requestBudget = request?.budget ?: 0,
         requestStatus = request?.status ?: RequestStatus.OPEN,
         requesterRemoteId = request?.userId.orEmpty(),
-        requesterName = request?.author?.name.orEmpty(),
+        // Accounts made in the Supabase dashboard may have no name; show a role instead of a blank.
+        requesterName = request?.author?.name.orEmpty().ifBlank { "Requester" },
         helperRemoteId = helperId,
-        helperName = helper?.name.orEmpty(),
+        helperName = helper?.name.orEmpty().ifBlank { "Helper" },
         content = content,
         attachmentName = attachmentName,
         status = status,
