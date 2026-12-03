@@ -143,9 +143,7 @@ Notes:
 
 - [ ] Emulator testing of: image picking, Withdraw, edit/delete request, LinkedIn field, rotation on new screens, and a visual pass over dark mode.
 - [ ] Some dynamic strings (e.g. dates, helper-specific text) are not translated to Indonesian.
-- [ ] UAS required: dependency injection with **Hilt** (today it is manual through `AppContainer` + `ui/SosViewModelFactory.kt`).
 - [ ] UAS required: release on **Play Store Internal Testing** (Play Console account, keystore + release signing, `bundleRelease`, lecturer added as tester).
 - [ ] Merge the `pertemuan-13` work into `main` (PR #1), since `main` is what the lecturer opens first.
-- [ ] Explore/Home feed does not show network errors yet.
 - [ ] Profile → History row from Figma.
 - [ ] Known limits while online: helpers, replies, chat, reviews and request status are still local; chat is one-way (`fromMe` is always true); no "choose helper" flow, so `requests.helper_id` stays empty and reviews cannot be made; `adjust_balance` accepts a positive delta from the client (free top-up); no UI to become a helper; non-image attachments keep only the file name.
